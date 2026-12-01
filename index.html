@@ -1,0 +1,752 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RDU TERMINAL</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#04080c;--panel:#08131b;--panel2:#0c1c27;--line:#1c3b4f;--blue:#8fc7e8;--dim:#4f7f9c;--amber:#f5c26b;--red:#ff5a4f;--ok:#7fe0a0}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 30%,#0d2230 0%,var(--bg) 70%);color:var(--blue);font:15px/1.4 "Share Tech Mono",ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;text-transform:uppercase;overflow:hidden}
+button,input,textarea,select{font:inherit;letter-spacing:inherit;color:inherit}
+button{background:var(--panel);border:1px solid var(--line);color:var(--blue);padding:8px 14px;cursor:pointer;text-transform:uppercase}
+button:hover{border-color:var(--blue);background:var(--panel2)}
+button.on,button.pri{background:var(--amber);color:#1a1204;border-color:var(--amber)}
+button.danger:hover{border-color:var(--red);color:var(--red)}
+input,textarea,select{background:#050c12;border:1px solid var(--line);padding:8px 10px;outline:none;color:var(--amber)}
+input:focus,textarea:focus,select:focus{border-color:var(--amber)}
+textarea{text-transform:none;resize:vertical}
+input.free{text-transform:none}
+::placeholder{color:#3d627a}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--line)}
+#app{height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:rgba(4,8,12,.8)}
+.top .tag{border:1px solid var(--line);padding:8px 14px;background:var(--panel);color:var(--amber)}
+.top .sp{flex:1}
+.demo{color:#1a1204;background:var(--amber);padding:2px 8px}
+.main{flex:1;min-height:0;display:grid;gap:12px;padding:12px}
+.main.player{grid-template-columns:270px minmax(0,1fr) 330px}
+.main.gm{grid-template-columns:minmax(0,1fr) 380px}
+.panel{border:1px solid var(--line);background:rgba(8,19,27,.85);display:flex;flex-direction:column;min-height:0}
+.panel h3{margin:0;padding:9px 12px;font-size:13px;font-weight:400;color:var(--amber);border-bottom:1px solid var(--line);display:flex;justify-content:space-between}
+.scroll{overflow:auto;flex:1;min-height:0}
+/* case file list */
+.cat{padding:8px 12px 4px;color:var(--dim);font-size:12px}
+.item{display:flex;width:100%;gap:8px;align-items:baseline;text-align:left;border:0;border-bottom:1px solid #102533;background:none;padding:9px 12px}
+.item.sel{background:var(--panel2);color:var(--amber);box-shadow:inset 3px 0 0 var(--amber)}
+.item .k{color:var(--dim);font-size:11px;min-width:34px}
+.item .t{flex:1;overflow:hidden;text-overflow:ellipsis}
+.new{color:#1a1204;background:var(--amber);font-size:10px;padding:1px 5px}
+.empty{padding:18px 12px;color:var(--dim)}
+/* viewer */
+.center{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+.bezel{flex:1;min-height:0;padding:22px;border-radius:38px;background:linear-gradient(160deg,#2b5a74,#153548 40%,#0d2331);box-shadow:inset 0 0 40px #000,0 0 0 1px #0a1a24}
+.screen{position:relative;height:100%;background:#020507;border-radius:14px;overflow:hidden;box-shadow:inset 0 0 90px rgba(0,0,0,.9)}
+.stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:grab}
+.stage.drag{cursor:grabbing}
+.wrap{position:relative;flex:none;transform-origin:center;--iz:1}
+.wrap.anim{transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.wrap img{display:block;width:100%;height:100%;user-select:none;-webkit-user-drag:none;filter:contrast(1.05) saturate(.85);transition:filter .5s}
+.wrap.enh img{filter:blur(6px) contrast(1.4) saturate(.4)}
+.spot{position:absolute;border:calc(2px*var(--iz)) solid var(--amber);cursor:pointer}
+.spot.gm{border-style:dashed}
+.spot b{position:absolute;left:0;top:100%;font-weight:400;font-size:11px;color:var(--amber);background:rgba(0,0,0,.75);padding:1px 4px;white-space:nowrap;transform:scale(var(--iz));transform-origin:left top}
+.selr{position:absolute;border:1px solid var(--amber);background:rgba(245,194,107,.12);pointer-events:none;z-index:2}
+.ovb{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px}
+.clue{padding:8px 12px;border-bottom:1px solid #102533;text-transform:none;letter-spacing:.03em;font-size:13px}
+.clue b{color:var(--amber);font-weight:400;text-transform:uppercase}.clue small{color:var(--dim);display:block}
+#cf{display:none;flex-direction:column;gap:6px;padding:10px;border-top:1px solid var(--line)}
+.stage iframe{width:100%;height:100%;border:0;background:#222}
+.stage video{max-width:100%;max-height:100%}
+.stage pre{position:absolute;inset:0;margin:0;padding:64px 48px 56px;overflow:auto;white-space:pre-wrap;text-transform:none;letter-spacing:.03em;font:inherit;font-size:16px;color:var(--amber);text-shadow:0 0 8px rgba(245,194,107,.35);cursor:text}
+.stage .idle{color:var(--dim);text-align:center;line-height:2}
+.grid{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(120,170,230,.28) 1px,transparent 1px),linear-gradient(90deg,rgba(120,170,230,.28) 1px,transparent 1px);background-size:8.333% 11.111%}
+.grid.off{display:none}
+.grid span{position:absolute;font-size:11px;color:rgba(160,200,240,.8)}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.22) 0 1px,transparent 1px 3px);box-shadow:inset 0 0 120px rgba(0,0,0,.75)}
+.shead,.sfoot{position:absolute;left:0;right:0;display:flex;justify-content:space-between;padding:0 30px;pointer-events:none;color:#cfe6f7;text-shadow:0 0 6px rgba(143,199,232,.7);z-index:3}
+.shead{top:14px;font-size:17px}.sfoot{bottom:14px}
+.hint{border:1px solid var(--line);background:var(--panel);padding:9px 14px;color:var(--amber);text-transform:none;letter-spacing:.04em;min-height:38px;white-space:pre-wrap;max-height:90px;overflow:auto}
+.row{display:flex;gap:8px;align-items:center}
+.row .grow{flex:1;min-width:0}
+/* comms */
+.log{padding:10px 12px;text-transform:none;letter-spacing:.03em;font-size:14px}
+.msg{margin-bottom:10px;white-space:pre-wrap;word-break:break-word}
+.msg .w{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.msg.me{color:var(--blue)}.msg.them{color:var(--amber)}
+.msg a{color:var(--ok);cursor:pointer;text-decoration:underline}
+.send{border-top:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:6px}
+/* banner */
+#flash{position:fixed;left:50%;top:70px;transform:translateX(-50%);background:var(--amber);color:#1a1204;padding:10px 22px;z-index:50;display:none;box-shadow:0 0 30px rgba(245,194,107,.5);max-width:80vw}
+#flash.show{display:block;animation:blink .5s steps(2) 4}
+@keyframes blink{50%{opacity:.25}}
+/* login */
+.login{margin:auto;width:420px;max-width:92vw;border:1px solid var(--line);background:rgba(8,19,27,.9);padding:28px;display:flex;flex-direction:column;gap:12px}
+.login h1{font-size:20px;font-weight:400;margin:0;color:var(--amber)}
+.login small{color:var(--dim)}
+.err{color:var(--red);min-height:20px;text-transform:none}
+/* gm */
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid #102533;padding:6px 8px;text-align:left;font-weight:400;white-space:nowrap}
+th{color:var(--amber);font-size:12px;position:sticky;top:0;background:#08131b;z-index:1}
+td.c,th.c{text-align:center}
+td input[type=text]{width:100%;min-width:120px;padding:5px 8px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--amber);cursor:pointer;padding:0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#33495a;margin-right:5px}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.tools{padding:10px 12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;padding:8px;border-bottom:1px solid var(--line)}
+.tabs button{padding:6px 10px}
+.badge{background:var(--red);color:#fff;padding:0 6px;margin-left:6px;font-size:12px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:40;display:none;padding:30px;flex-direction:column;gap:10px}
+.overlay.show{display:flex}
+
+/* ===== console look ===== */
+body{background:radial-gradient(ellipse at 50% 20%,#123246 0%,#071219 55%,#02060a 100%)}
+.bezel{padding:34px 40px;border-radius:64px;background:linear-gradient(165deg,#4a8fb0 0%,#2a617d 18%,#173e52 50%,#0b2230 100%);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 0 60px rgba(0,0,0,.75),0 30px 60px rgba(0,0,0,.6),0 0 0 2px #06121a}
+.screen{border-radius:26px / 32px;box-shadow:inset 0 0 110px rgba(0,0,0,.95),0 0 0 3px #04090d,0 0 40px rgba(90,170,220,.18)}
+.screen::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:4;border-radius:inherit;background:radial-gradient(ellipse at 28% 12%,rgba(255,255,255,.07),transparent 42%),radial-gradient(ellipse at 50% 50%,transparent 62%,rgba(0,0,0,.55) 100%)}
+.scan{animation:flick 5s infinite steps(1)}
+@keyframes flick{0%,100%{opacity:1}47%{opacity:.92}48%{opacity:.8}49%{opacity:.95}}
+.shead,.sfoot,.grid span{text-shadow:-1px 0 rgba(255,70,70,.55),1px 0 rgba(70,170,255,.7),0 0 8px rgba(143,199,232,.6)}
+.shead{top:22px;font-size:19px;padding:0 44px}.sfoot{bottom:20px;font-size:17px;padding:0 44px}
+.stage pre{padding:76px 60px 64px;text-shadow:-1px 0 rgba(255,70,70,.35),1px 0 rgba(70,170,255,.35),0 0 8px rgba(245,194,107,.35)}
+.top button,.cmd button{padding:9px 16px}
+.main.player{position:relative;grid-template-columns:minmax(0,13fr) minmax(0,62fr) minmax(0,15fr);gap:22px;padding:14px 22px}
+.cmdline{border:1px solid var(--line);background:#050c12;padding:0 12px;color:var(--amber)}
+.cmdline input{border:0;background:none;padding:10px 6px;text-transform:uppercase}
+.hw{display:flex;flex-direction:column;gap:16px;min-width:0;padding:6px 0}
+.grille{flex:1;border:1px solid #06121a;background:repeating-linear-gradient(172deg,#081119 0 13px,#1d3342 13px 17px);box-shadow:inset 0 0 50px #000}
+.plate{border:1px solid #06121a;background:linear-gradient(#c3d0d7,#8ea2ad);color:#13222c;padding:8px 10px;font-size:12px;text-align:center;box-shadow:inset 0 -6px 10px rgba(0,0,0,.2)}
+.dials{display:flex;justify-content:space-around;padding:14px 6px;background:linear-gradient(120deg,#b9c7cf,#7d929e);border:1px solid #06121a}
+.dials i{width:26%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 62% 42%,#16232d 0 36%,#34495a 38% 100%);box-shadow:0 0 0 2px #22323f,3px 4px 8px rgba(0,0,0,.5)}
+.readout{flex:1;border:1px solid var(--line);background:#03080c;padding:12px;font-size:12px;line-height:1.9;color:var(--blue);white-space:pre-wrap;overflow:hidden;box-shadow:inset 0 0 30px #000}
+.readout b{color:var(--amber);font-weight:400}
+.leds{display:flex;gap:8px}.leds i{height:12px;flex:1;background:#33495a}.leds i.a{background:var(--amber);box-shadow:0 0 12px rgba(245,194,107,.6)}.leds i.g{background:var(--ok);box-shadow:0 0 10px rgba(127,224,160,.6)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:12px;background:#132029;border:1px solid #06121a}
+.keypad button{aspect-ratio:1.25;padding:0;border:0;border-radius:4px;background:linear-gradient(#60788a,#3f5562);box-shadow:0 3px 0 #18262f}
+.keypad button:hover{background:linear-gradient(#7791a3,#4b6473)}
+.keypad button:active{transform:translateY(2px);box-shadow:0 1px 0 #18262f}
+.keypad button i{display:block;width:9px;height:5px;margin:auto;background:#9fe8ff;box-shadow:0 0 6px #6cf}
+.drawer{position:absolute;top:14px;bottom:14px;width:320px;z-index:20;transition:transform .25s ease;display:flex}
+.drawer .panel{flex:1;background:rgba(5,12,18,.96);box-shadow:0 0 40px rgba(0,0,0,.8)}
+.drawer.l{left:22px;transform:translateX(calc(-100% - 40px))}.drawer.r{right:22px;width:360px;transform:translateX(calc(100% + 40px))}
+.drawer.open{transform:none}
+.top .badge{margin-left:8px}
+@media(max-width:1150px){.hw{display:none}.main.player{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="flash"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script>
+(() => {
+'use strict';
+const CFG = window.TERMINAL_CONFIG || {};
+const DEMO = !CFG.SUPABASE_URL || /YOUR[-_]/i.test(CFG.SUPABASE_URL);
+const TITLE = CFG.TITLE || 'LAPD // REP-DETECT UNIT';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kindOf = m => !m ? 'file' : m.startsWith('image/') ? 'image' : m === 'application/pdf' ? 'pdf' : m.startsWith('audio/') ? 'audio' : m.startsWith('video/') ? 'video' : 'file';
+const KLABEL = {image:'IMG', pdf:'PDF', audio:'AUD', video:'VID', text:'TXT', file:'DAT'};
+const hhmm = t => new Date(t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+
+/* ================= DATA LAYER: SUPABASE ================= */
+function supaApi() {
+  const sb = window.supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  const DOMAIN = CFG.LOGIN_DOMAIN || 'lapd.terminal';
+  const urlCache = new Map();
+  let me = null, chan = null;
+  const ok = r => { if (r.error) throw r.error; return r.data; };
+  const loadMe = async user => { me = ok(await sb.from('profiles').select('*').eq('id', user.id).single()); return me; };
+  return {
+    async session() { const { data } = await sb.auth.getSession(); return data.session ? loadMe(data.session.user) : null; },
+    async login(name, pass) {
+      const email = name.includes('@') ? name : name.toLowerCase() + '@' + DOMAIN;
+      const data = ok(await sb.auth.signInWithPassword({ email, password: pass }));
+      return loadMe(data.user);
+    },
+    async logout() { if (chan) sb.removeChannel(chan); await sb.auth.signOut(); },
+    async players() { return ok(await sb.from('profiles').select('*').eq('role', 'player').order('callsign')); },
+    async files() {
+      const rows = ok(await sb.from('files').select('*, file_access(user_id)').order('category').order('created_at'));
+      const now = Date.now();
+      const need = rows.filter(r => r.path && !(urlCache.get(r.path)?.exp > now)).map(r => r.path);
+      if (need.length) {
+        const signed = ok(await sb.storage.from('evidence').createSignedUrls(need, 6 * 3600));
+        signed.forEach(s => { if (s.signedUrl) urlCache.set(s.path, { url: s.signedUrl, exp: now + 5 * 3600e3 }); });
+      }
+      return rows.map(r => ({ ...r, access: (r.file_access || []).map(a => a.user_id), url: r.path ? urlCache.get(r.path)?.url : null }));
+    },
+    async upload(file, category) {
+      const ext = ((file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin').slice(0, 8);
+      const path = crypto.randomUUID() + '.' + ext;
+      ok(await sb.storage.from('evidence').upload(path, file, { contentType: file.type || undefined }));
+      ok(await sb.from('files').insert({ title: file.name.replace(/\.[^.]+$/, ''), category, kind: kindOf(file.type), path }));
+    },
+    async addText(title, category, body) { ok(await sb.from('files').insert({ title, category, kind: 'text', body })); },
+    async updateFile(id, patch) { ok(await sb.from('files').update(patch).eq('id', id)); },
+    async setAccess(fileId, userId, on) {
+      if (on) ok(await sb.from('file_access').upsert({ file_id: fileId, user_id: userId }));
+      else ok(await sb.from('file_access').delete().eq('file_id', fileId).eq('user_id', userId));
+    },
+    async deleteFile(f) {
+      if (f.path) ok(await sb.storage.from('evidence').remove([f.path]));
+      ok(await sb.from('files').delete().eq('id', f.id));
+    },
+    async messages() { return ok(await sb.from('messages').select('*').order('created_at').limit(1000)); },
+    async send(playerId, body, fileId) { ok(await sb.from('messages').insert({ player_id: playerId, sender_id: me.id, body, file_id: fileId || null })); },
+    async clearChat(playerId) { ok(await sb.from('messages').delete().eq('player_id', playerId)); },
+    async hotspots() {
+      const list = ok(await sb.from('hotspots').select('*, hotspot_found(user_id)').order('created_at')).map(h => ({ ...h, found: (h.hotspot_found || []).map(x => x.user_id) }));
+      const counts = {}; ok(await sb.rpc('hotspot_counts')).forEach(r => { counts[r.file_id] = Number(r.total); });
+      return { spots: list, counts };
+    },
+    async addHotspot(fileId, r, label, clue) { ok(await sb.from('hotspots').insert({ file_id: fileId, x: r.x, y: r.y, w: r.w, h: r.h, label, clue })); },
+    async deleteHotspot(id) { ok(await sb.from('hotspots').delete().eq('id', id)); },
+    async probe(fileId, r) { return ok(await sb.rpc('probe', { p_file: fileId, vx: r.x, vy: r.y, vw: r.w, vh: r.h })); },
+    subscribe(onPing, onPresence) {
+      chan = sb.channel('rdu-terminal', { config: { presence: { key: me.id } } });
+      chan.on('broadcast', { event: 'ping' }, onPing)
+          .on('presence', { event: 'sync' }, () => onPresence(Object.keys(chan.presenceState())))
+          .subscribe(s => { if (s === 'SUBSCRIBED') chan.track({ callsign: me.callsign }); });
+    },
+    ping() { if (chan) chan.send({ type: 'broadcast', event: 'ping', payload: {} }); }
+  };
+}
+
+/* ================= DATA LAYER: DEMO (no server, this browser only) ================= */
+function demoApi() {
+  const K = 'rdu_demo_v2';
+  const pic = (t, hue) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},30%,22%)"/><stop offset="1" stop-color="#05080b"/></linearGradient></defs><rect width="1200" height="800" fill="url(#g)"/><rect x="120" y="140" width="300" height="420" fill="hsl(${hue},25%,45%)" opacity=".35"/><rect x="700" y="260" width="360" height="300" fill="#000" opacity=".45"/><circle cx="880" cy="330" r="60" fill="hsl(${hue},40%,60%)" opacity=".5"/><text x="600" y="720" fill="#cfe6f7" font-family="monospace" font-size="34" text-anchor="middle">${t}</text></svg>`);
+  const init = () => ({
+    players: [{id:'p1',callsign:'deckard',role:'player'},{id:'p2',callsign:'gaff',role:'player'},{id:'p3',callsign:'holden',role:'player'}],
+    files: [
+      {id:'f1',title:'Crime scene 01',category:'PHOTOS',kind:'image',url:pic('DEMO IMAGE · CRIME SCENE 01',200),body:'Sample picture. Upload your own from the master console.',visible_all:true,access:[],created_at:Date.now()},
+      {id:'f2',title:'Street camera 14',category:'PHOTOS',kind:'image',url:pic('DEMO IMAGE · STREET CAMERA 14',30),body:'',visible_all:false,access:['p1'],created_at:Date.now()},
+      {id:'f3',title:'Briefing',category:'REPORTS',kind:'text',body:'CASE BRIEFING\n\nThis is a demo record. In demo mode everything lives in this browser only.\n\nLog in as MASTER to open the game master console,\nor as DECKARD / GAFF / HOLDEN to see a player terminal.\nOpen a second tab to try both sides at once.',visible_all:true,access:[],created_at:Date.now()}
+    ],
+    messages: [],
+    spots: [{id:'h1',file_id:'f1',x:.683,y:.3375,w:.1,h:.15,label:'Lamp reflection',clue:'A second figure is visible in the reflection. (Demo evidence.)',found:[]}]
+  });
+  const load = () => { try { return JSON.parse(localStorage.getItem(K)) || init(); } catch { return init(); } };
+  const save = s => { try { localStorage.setItem(K, JSON.stringify(s)); } catch { throw new Error('Demo storage is full (file too large for demo mode)'); } };
+  const uid = () => Math.random().toString(36).slice(2, 10);
+  let me = null;
+  return {
+    async session() { try { me = JSON.parse(sessionStorage.getItem(K + '_me')); } catch { me = null; } return me; },
+    async login(name) {
+      const n = name.trim().toLowerCase();
+      me = n === 'master' ? {id:'gm',callsign:'master',role:'gm'} : load().players.find(p => p.callsign === n);
+      if (!me) throw new Error('Unknown ID. Demo logins: master, deckard, gaff, holden (any password).');
+      sessionStorage.setItem(K + '_me', JSON.stringify(me)); return me;
+    },
+    async logout() { sessionStorage.removeItem(K + '_me'); },
+    async players() { return load().players; },
+    async files() { const s = load(); return me.role === 'gm' ? s.files : s.files.filter(f => f.visible_all || f.access.includes(me.id)); },
+    async upload(file, category) {
+      const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+      const s = load(); s.files.push({id:uid(),title:file.name.replace(/\.[^.]+$/, ''),category,kind:kindOf(file.type),url,body:'',visible_all:false,access:[],created_at:Date.now()}); save(s);
+    },
+    async addText(title, category, body) { const s = load(); s.files.push({id:uid(),title,category,kind:'text',body,visible_all:false,access:[],created_at:Date.now()}); save(s); },
+    async updateFile(id, patch) { const s = load(); Object.assign(s.files.find(f => f.id === id), patch); save(s); },
+    async setAccess(fid, userId, on) { const s = load(); const f = s.files.find(x => x.id === fid); f.access = f.access.filter(u => u !== userId); if (on) f.access.push(userId); save(s); },
+    async deleteFile(f) { const s = load(); s.files = s.files.filter(x => x.id !== f.id); save(s); },
+    async messages() { const s = load(); return me.role === 'gm' ? s.messages : s.messages.filter(m => m.player_id === me.id); },
+    async send(playerId, body, fileId) { const s = load(); s.messages.push({id:uid(),player_id:playerId,sender_id:me.id,body,file_id:fileId||null,created_at:Date.now()}); save(s); },
+    async clearChat(playerId) { const s = load(); s.messages = s.messages.filter(m => m.player_id !== playerId); save(s); },
+    async hotspots() {
+      const s = load(), vis = me.role === 'gm' ? s.files : s.files.filter(f => f.visible_all || f.access.includes(me.id)), counts = {};
+      s.spots.forEach(h => { if (vis.find(f => f.id === h.file_id)) counts[h.file_id] = (counts[h.file_id] || 0) + 1; });
+      return { spots: me.role === 'gm' ? s.spots : s.spots.filter(h => h.found.includes(me.id)), counts };
+    },
+    async addHotspot(fileId, r, label, clue) { const s = load(); s.spots.push({ id: uid(), file_id: fileId, ...r, label, clue, found: [] }); save(s); },
+    async deleteHotspot(id) { const s = load(); s.spots = s.spots.filter(h => h.id !== id); save(s); },
+    async probe(fileId, v) {
+      const s = load(), hit = s.spots.filter(h => h.file_id === fileId && !h.found.includes(me.id)
+        && h.x + h.w / 2 >= v.x && h.x + h.w / 2 <= v.x + v.w && h.y + h.h / 2 >= v.y && h.y + h.h / 2 <= v.y + v.h
+        && v.w <= Math.max(h.w * 4, .15) && v.h <= Math.max(h.h * 4, .15));
+      hit.forEach(h => { h.found.push(me.id); s.messages.push({ id: uid(), player_id: me.id, sender_id: me.id, body: '[ESPER] Evidence located: ' + h.label, file_id: fileId, created_at: Date.now() }); });
+      if (hit.length) save(s); return hit;
+    },
+    subscribe(onPing) { window.addEventListener('storage', e => { if (e.key === K + '_ping') onPing(); }); },
+    ping() { localStorage.setItem(K + '_ping', String(Date.now())); }
+  };
+}
+
+/* ================= STATE ================= */
+let api, me = null, files = [], msgs = [], players = [], online = [], spots = [], counts = {};
+let cur = null, thread = null, first = true, busy = false, sound = localStorage.getItem('rdu_sound') !== '0', typer = null;
+const view = { z: 1, x: 0, y: 0 };
+const seenKey = () => 'rdu_seen_' + me.id, readKey = () => 'rdu_read_' + me.id;
+const getJSON = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+
+/* ================= SOUND + BANNER ================= */
+let actx;
+function beep(freq) {
+  if (!sound) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, .16].forEach((d, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'square'; o.frequency.value = freq * (i ? 1.33 : 1);
+      g.gain.setValueAtTime(.05, actx.currentTime + d); g.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + d + .14);
+      o.connect(g).connect(actx.destination); o.start(actx.currentTime + d); o.stop(actx.currentTime + d + .15);
+    });
+  } catch {}
+}
+let flashT;
+function flash(text) { const el = $('#flash'); el.textContent = text; el.classList.remove('show'); void el.offsetWidth; el.classList.add('show'); clearTimeout(flashT); flashT = setTimeout(() => el.classList.remove('show'), 5000); }
+function status(text) { const el = $('#status'); if (el) el.textContent = text; }
+
+/* ================= VIEWER (ESPER) ================= */
+const viewerHTML = () => `
+  <div class="bezel"><div class="screen">
+    <div class="stage" id="stage"><div class="idle">ESPER STANDBY<br>SELECT AN ITEM FROM THE CASE FILE</div></div>
+    <div class="grid" id="grid"></div><div class="scan"></div>
+    <div class="shead"><span id="vh">ESPER · STANDBY</span><span id="vz"></span></div>
+    <div class="sfoot"><span id="vs">NO INPUT</span><span id="vc"></span></div>
+  </div></div>
+  <div class="hint" id="hint"></div>
+  ${me.role === 'gm' ? `<div class="row">
+    <button id="bIn">Enhance</button><button id="bOut">Pull back</button><button id="bReset">Center</button>
+    <button id="bGrid" class="on">Grid</button><button id="bMark">Mark evidence</button>
+    <span class="grow"></span><button id="bOpen">Hard copy</button>
+  </div>` : `<div class="row cmd">
+    <form id="cform" class="row grow cmdline"><span>&gt;</span><input id="ci" class="grow" placeholder="ENHANCE 224 TO 176" autocomplete="off" maxlength="80"></form>
+    <button data-mv="1,0" title="Track left">◄</button><button data-mv="0,1" title="Track up">▲</button><button data-mv="0,-1" title="Track down">▼</button><button data-mv="-1,0" title="Track right">►</button>
+    <button id="bIn">Enhance</button><button id="bStop">Stop</button><button id="bOut">Pull back</button><button id="bReset">Center</button><button id="bOpen">Hard copy</button>
+  </div>`}`;
+const HELP = 'Drag to track. Scroll to zoom in/out. Shift-drag or right-drag to enhance a region. Double-click to enhance a point.';
+let probeT = null, markMode = false, pendingRect = null, spotSig = '';
+
+function fit() {
+  const w = $('#wrap'); if (!w) return; const i = w.querySelector('img'), st = $('#stage'); if (!i.naturalWidth) return;
+  const s = Math.min(st.clientWidth / i.naturalWidth, st.clientHeight / i.naturalHeight);
+  w.style.width = i.naturalWidth * s + 'px'; w.style.height = i.naturalHeight * s + 'px';
+}
+// visible part of the image, as fractions of the image (0..1)
+function region() {
+  const w = $('#wrap'), st = $('#stage'); if (!w) return null;
+  const W = w.offsetWidth * view.z, H = w.offsetHeight * view.z, sw = st.clientWidth, sh = st.clientHeight; if (!W || !H) return null;
+  let x0 = (-sw / 2 - (view.x - W / 2)) / W, y0 = (-sh / 2 - (view.y - H / 2)) / H, x1 = x0 + sw / W, y1 = y0 + sh / H;
+  x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(1, x1); y1 = Math.min(1, y1);
+  return (x1 <= x0 || y1 <= y0) ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}
+function applyView(anim) {
+  const w = $('#wrap');
+  if (w) {
+    view.z = Math.min(16, Math.max(1, view.z));
+    const mx = w.offsetWidth * view.z / 2, my = w.offsetHeight * view.z / 2;
+    view.x = Math.max(-mx, Math.min(mx, view.x)); view.y = Math.max(-my, Math.min(my, view.y));
+    w.classList.toggle('anim', !!anim);
+    w.style.transform = `translate(${view.x}px,${view.y}px) scale(${view.z})`;
+    w.style.setProperty('--iz', 1 / view.z);
+  }
+  const r = w && region();
+  $('#vz').textContent = w ? 'ZM ' + view.z.toFixed(1).padStart(5, '0') + 'X' : '';
+  $('#vc').textContent = r ? `CTR ${Math.round((r.x + r.w / 2) * 10000)} / ${Math.round((r.y + r.h / 2) * 10000)}` : '';
+  readout();
+  if (w && me.role !== 'gm') { clearTimeout(probeT); if (view.z >= 1.8) probeT = setTimeout(doProbe, anim ? 1100 : 700); }
+}
+// move in on a point (px,py are screen pixels from the centre of the screen), zoom factor f
+function enhance(px, py, f) {
+  const w = $('#wrap'); if (!w) return;
+  const qx = (px - view.x) / view.z, qy = (py - view.y) / view.z;
+  view.z = Math.min(16, Math.max(1, view.z * f)); view.x = -view.z * qx; view.y = -view.z * qy;
+  if (view.z === 1) view.x = view.y = 0;
+  if (f > 1) { w.classList.add('enh'); $('#vs').textContent = 'ENHANCING…'; beep(240); setTimeout(() => { w.classList.remove('enh'); $('#vs').textContent = 'IMAGE STABLE'; }, 520); }
+  applyView(true);
+}
+async function doProbe() {
+  const f = files.find(x => x.id === cur), r = f && f.kind === 'image' && $('#wrap') && region(); if (!r) return;
+  try {
+    const hit = await api.probe(f.id, r);
+    if (hit && hit.length) {
+      beep(990); flash('EVIDENCE LOGGED · ' + hit.map(h => h.label).join(' / '));
+      api.ping(); await refresh(); $('#hint').textContent = hintFor(f);
+    }
+  } catch (e) { status('PROBE ERROR · ' + (e.message || e)); }
+}
+function hintFor(f) {
+  const out = []; if (f.kind !== 'text' && f.body) out.push(f.body);
+  if (me.role !== 'gm') spots.filter(s => s.file_id === f.id && s.found.includes(me.id)).forEach(s => out.push('◆ ' + s.label + (s.clue ? ' — ' + s.clue : '')));
+  return out.join('\n') || (f.kind === 'image' ? HELP : f.title);
+}
+function renderSpots() {
+  const w = $('#wrap'); if (!w) { spotSig = ''; return; }
+  const list = spots.filter(s => s.file_id === cur), sig = cur + JSON.stringify(list.map(s => [s.id, s.label]));
+  if (sig === spotSig && w.querySelector('.spot,.nospot')) return; spotSig = sig;
+  w.querySelectorAll('.spot,.nospot').forEach(e => e.remove());
+  if (!list.length) { const n = document.createElement('i'); n.className = 'nospot'; w.append(n); return; }
+  list.forEach(s => {
+    const d = document.createElement('div'); d.className = 'spot' + (me.role === 'gm' ? ' gm' : '');
+    d.style.cssText = `left:${s.x * 100}%;top:${s.y * 100}%;width:${s.w * 100}%;height:${s.h * 100}%`;
+    const b = document.createElement('b'); b.textContent = s.label; d.append(b);
+    d.onclick = () => { $('#hint').textContent = '◆ ' + s.label + (s.clue ? ' — ' + s.clue : ''); };
+    w.append(d);
+  });
+}
+function hardCopy() {
+  const f = files.find(x => x.id === cur); if (!f) return;
+  const img = $('#wrap img'), r = img && region();
+  if (!r) { if (f.url) window.open(f.url, '_blank', 'noopener'); return; }
+  try {
+    const sw = r.w * img.naturalWidth, sh = r.h * img.naturalHeight, k = Math.min(2000, Math.max(1200, sw)) / sw;
+    const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    c.getContext('2d').drawImage(img, r.x * img.naturalWidth, r.y * img.naturalHeight, sw, sh, 0, 0, c.width, c.height);
+    c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = f.title.replace(/[^\w\-]+/g, '_') + '_hardcopy.png'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); });
+    beep(700); flash('HARD COPY PRINTED');
+  } catch { window.open(f.url, '_blank', 'noopener'); }
+}
+// typed or spoken command; returns false if not understood
+function runCmd(raw) {
+  const s = raw.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(), n = (s.match(/\d+/g) || []).map(Number), st = $('#stage');
+  if (!$('#wrap')) { flash('NO IMAGE ON SCREEN'); return true; }
+  const dir = /left/.test(s) ? [1, 0] : /right/.test(s) ? [-1, 0] : /up/.test(s) ? [0, 1] : /down/.test(s) ? [0, -1] : null;
+  if (/hard ?copy|print/.test(s)) hardCopy();
+  else if (/track|pan|go/.test(s) && dir) { const d = (n[0] || 45) * 4; view.x += dir[0] * d; view.y += dir[1] * d; applyView(true); }
+  else if (/pull|back/.test(s)) enhance(0, 0, 1 / 1.6);
+  else if (/cent(er|re)|reset|full/.test(s)) { view.z = 1; view.x = view.y = 0; applyView(true); }
+  else if (/stop|wait/.test(s)) { /* hold frame */ }
+  else if (/enhance|move in|zoom|closer/.test(s)) { if (n.length >= 2) enhance((n[0] / 360 - .5) * st.clientWidth, (n[1] / 270 - .5) * st.clientHeight, 2); else enhance(0, 0, 1.6); }
+  else { flash('COMMAND NOT RECOGNISED'); return false; }
+  return true;
+}
+function voice() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { flash('VOICE INPUT NOT SUPPORTED IN THIS BROWSER'); return; }
+  const r = new SR(); r.lang = 'en-US';
+  r.onresult = e => { const t = e.results[0][0].transcript; $('#hint').textContent = '> ' + t.toUpperCase(); runCmd(t); };
+  r.onerror = () => flash('VOICE INPUT FAILED'); flash('LISTENING…'); r.start();
+}
+
+function bindViewer() {
+  const g = $('#grid'); $('#hint').textContent = HELP;
+  for (let i = 1; i < 12; i++) g.insertAdjacentHTML('beforeend', `<span style="left:${i * 8.333}%;top:62px;transform:translateX(-50%)">${String(i * 30).padStart(3, '0')}</span>`);
+  for (let i = 1; i < 9; i++) g.insertAdjacentHTML('beforeend', `<span style="top:${i * 11.111}%;left:34px;transform:translateY(-50%)">${String(i * 30).padStart(3, '0')}</span>`);
+  const st = $('#stage'); let d = null;
+  const rel = e => { const r = st.getBoundingClientRect(); return { x: e.clientX - r.left - r.width / 2, y: e.clientY - r.top - r.height / 2 }; };
+  st.addEventListener('contextmenu', e => e.preventDefault());
+  st.addEventListener('wheel', e => { if (!$('#wrap')) return; e.preventDefault(); const f = e.deltaY < 0 ? 1.15 : 1 / 1.15, z0 = view.z; view.z = Math.min(16, Math.max(1, z0 * f)); view.x *= view.z / z0; view.y *= view.z / z0; if (view.z === 1) view.x = view.y = 0; applyView(); }, { passive: false });
+  st.addEventListener('dblclick', e => { if (!$('#wrap') || markMode) return; const p = rel(e); enhance(p.x, p.y, 2); });
+  st.addEventListener('pointerdown', e => {
+    if (!$('#wrap') || e.target.closest('.spot')) return;
+    const p = rel(e);
+    if (markMode || e.shiftKey || e.button === 2) { const el = document.createElement('div'); el.className = 'selr'; st.append(el); d = { sel: el, x0: p.x, y0: p.y, x1: p.x, y1: p.y }; }
+    else d = { x: e.clientX - view.x, y: e.clientY - view.y };
+    st.classList.add('drag'); st.setPointerCapture(e.pointerId);
+  });
+  st.addEventListener('pointermove', e => {
+    if (!d) return;
+    if (d.sel) { const p = rel(e); d.x1 = p.x; d.y1 = p.y; const cw = st.clientWidth / 2, ch = st.clientHeight / 2;
+      d.sel.style.cssText = `left:${Math.min(d.x0, d.x1) + cw}px;top:${Math.min(d.y0, d.y1) + ch}px;width:${Math.abs(d.x1 - d.x0)}px;height:${Math.abs(d.y1 - d.y0)}px`; }
+    else { view.x = e.clientX - d.x; view.y = e.clientY - d.y; applyView(); }
+  });
+  const up = () => {
+    const s = d; d = null; st.classList.remove('drag'); if (!s || !s.sel) return; s.sel.remove();
+    const rw = Math.abs(s.x1 - s.x0), rh = Math.abs(s.y1 - s.y0), cx = (s.x0 + s.x1) / 2, cy = (s.y0 + s.y1) / 2; if (rw < 8 || rh < 8) return;
+    if (markMode) {
+      const w = $('#wrap'), W = w.offsetWidth * view.z, H = w.offsetHeight * view.z;
+      let x = (Math.min(s.x0, s.x1) - (view.x - W / 2)) / W, y = (Math.min(s.y0, s.y1) - (view.y - H / 2)) / H, ww = rw / W, hh = rh / H;
+      x = Math.max(0, x); y = Math.max(0, y); ww = Math.min(1 - x, ww); hh = Math.min(1 - y, hh);
+      if (ww > 0 && hh > 0) { pendingRect = { x, y, w: ww, h: hh }; $('#cf').style.display = 'flex'; $('#cl1').focus(); }
+    } else enhance(cx, cy, Math.min(st.clientWidth / rw, st.clientHeight / rh));
+  };
+  st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
+  $('#bIn').onclick = () => enhance(0, 0, 1.6); $('#bOut').onclick = () => enhance(0, 0, 1 / 1.6);
+  $('#bReset').onclick = () => { view.z = 1; view.x = view.y = 0; applyView(true); };
+  $('#bGrid').onclick = e => { e.currentTarget.classList.toggle('on'); g.classList.toggle('off'); };
+  $('#bOpen').onclick = hardCopy;
+  if ($('#bVoice')) $('#bVoice').onclick = voice;
+  if ($('#bStop')) $('#bStop').onclick = () => { const w = $('#wrap'); if (w) { w.classList.remove('anim'); $('#vs').textContent = 'HOLDING'; } };
+  document.querySelectorAll('[data-mv]').forEach(b => b.onclick = () => { const m = b.dataset.mv.split(',').map(Number); view.x += m[0] * 80; view.y += m[1] * 80; applyView(true); });
+  if ($('#cform')) $('#cform').onsubmit = e => { e.preventDefault(); const v = $('#ci').value.trim(); if (!v) return; $('#hint').textContent = '> ' + v.toUpperCase(); if (runCmd(v)) { $('#ci').value = ''; $('#ci').blur(); } };
+  if ($('#keypad')) $('#keypad').onclick = e => { const b = e.target.closest('[data-sec]'), w = $('#wrap'); if (!b) return; if (!w) { flash('NO IMAGE ON SCREEN'); return; }
+    const i = +b.dataset.sec, cx = (i % 3 + .5) / 3, cy = (Math.floor(i / 3) + .5) / 3; view.z = 3; view.x = -3 * (cx - .5) * w.offsetWidth; view.y = -3 * (cy - .5) * w.offsetHeight;
+    w.classList.add('enh'); beep(240); setTimeout(() => w.classList.remove('enh'), 520); applyView(true); };
+  if ($('#bMark')) $('#bMark').onclick = e => { markMode = !markMode; e.currentTarget.classList.toggle('on', markMode); $('#hint').textContent = markMode ? 'MARK MODE: drag a rectangle over the detail that hides evidence, then describe it on the right.' : HELP; };
+  window.addEventListener('resize', () => { fit(); applyView(); });
+  document.addEventListener('keydown', e => {
+    if (me.role === 'gm' || !$('#wrap') || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase(), mv = { arrowleft: [1, 0], a: [1, 0], arrowright: [-1, 0], d: [-1, 0], arrowup: [0, 1], w: [0, 1], arrowdown: [0, -1], s: [0, -1] }[k];
+    if (mv) { view.x += mv[0] * 80; view.y += mv[1] * 80; applyView(true); }
+    else if (k === 'e' || k === 'enter') enhance(0, 0, 1.6);
+    else if (k === 'q') enhance(0, 0, 1 / 1.6);
+    else if (k === 'r') { view.z = 1; view.x = view.y = 0; applyView(true); }
+    else if (k === 'h') hardCopy();
+    else if (k === 'v') voice();
+    else if (k === '/') { $('#ci').focus(); }
+    else return;
+    e.preventDefault();
+  });
+}
+
+function showFile(f) {
+  clearInterval(typer); clearTimeout(probeT); view.z = 1; view.x = view.y = 0; spotSig = '';
+  const st = $('#stage'); st.innerHTML = '';
+  if (!f) { st.innerHTML = '<div class="idle">ESPER STANDBY<br>SELECT AN ITEM FROM THE CASE FILE</div>'; $('#vh').textContent = 'ESPER · STANDBY'; $('#vs').textContent = 'NO INPUT'; $('#hint').textContent = HELP; applyView(); return; }
+  const mode = { image: 'PHOTO ANALYSIS', pdf: 'DOCUMENT', audio: 'AUDIO', video: 'VIDEO', text: 'RECORD', file: 'DATA' }[f.kind] || 'DATA';
+  $('#vh').textContent = `ESPER · ${mode} · ${f.title}`;
+  $('#vs').textContent = 'IMAGE STABLE';
+  $('#hint').textContent = hintFor(f);
+  if (f.kind === 'image') {
+    const w = document.createElement('div'); w.className = 'wrap'; w.id = 'wrap';
+    const i = new Image(); i.alt = f.title; i.draggable = false;
+    if (/^https?:/.test(f.url)) i.crossOrigin = 'anonymous';
+    i.onerror = () => { if (i.crossOrigin) { i.removeAttribute('crossorigin'); i.src = f.url; } };
+    i.onload = () => { fit(); applyView(); renderSpots(); };
+    i.src = f.url; w.append(i); st.append(w);
+  }
+  else if (f.kind === 'pdf') { const i = document.createElement('iframe'); i.src = f.url; i.title = f.title; st.append(i); $('#vs').textContent = 'DOCUMENT LOADED'; }
+  else if (f.kind === 'audio' || f.kind === 'video') { const m = document.createElement(f.kind); m.src = f.url; m.controls = true; st.append(m); $('#vs').textContent = 'PLAYBACK READY'; }
+  else if (f.kind === 'text') {
+    const p = document.createElement('pre'); st.append(p); const txt = f.body || ''; let n = 0;
+    $('#vs').textContent = 'RECEIVING…';
+    typer = setInterval(() => { n = Math.min(txt.length, n + 4); p.textContent = txt.slice(0, n) + (n < txt.length ? '█' : ''); if (n >= txt.length) { clearInterval(typer); $('#vs').textContent = 'END OF RECORD'; } }, 16);
+  } else { const d = document.createElement('div'); d.className = 'idle'; d.innerHTML = 'NO PREVIEW FOR THIS FORMAT<br>USE HARD COPY TO OPEN'; st.append(d); }
+  applyView();
+}
+
+/* ================= LOGIN ================= */
+function renderLogin(err) {
+  $('#app').innerHTML = `
+    <form class="login" id="lf">
+      <h1>${esc(TITLE)}</h1>
+      <small>Secure terminal · authorised personnel only ${DEMO ? '<span class="demo">DEMO MODE</span>' : ''}</small>
+      <input id="lu" class="free" placeholder="ID" autocomplete="username" autofocus>
+      <input id="lp" class="free" type="password" placeholder="Access code" autocomplete="current-password">
+      <div class="err" id="le">${esc(err || (DEMO ? 'Demo logins: master / deckard / gaff / holden' : ''))}</div>
+      <button class="pri">Log in</button>
+    </form>`;
+  $('#lf').onsubmit = async e => {
+    e.preventDefault(); $('#le').textContent = 'Verifying…';
+    try { me = await api.login($('#lu').value.trim(), $('#lp').value); start(); }
+    catch (x) { $('#le').textContent = 'ACCESS DENIED · ' + (x.message || x); }
+  };
+}
+
+/* ================= SHELL ================= */
+const topBar = (extra, right = '') => `
+  <div class="top">
+    <span class="tag">${esc(TITLE)}</span>
+    ${extra}
+    ${DEMO ? '<span class="demo">DEMO MODE</span>' : ''}
+    <span class="sp" id="status" style="color:var(--red);text-transform:none;padding-left:10px"></span>
+    <span>${me.role === 'gm' ? 'MASTER' : 'OFFICER'} · ${esc(me.callsign)}</span>
+    ${right}
+    <button id="bSound" class="${sound ? 'on' : ''}">Sound</button>
+    <button id="bOut2">Log out</button>
+  </div>`;
+function bindTop() {
+  $('#bSound').onclick = e => { sound = !sound; localStorage.setItem('rdu_sound', sound ? '1' : '0'); e.currentTarget.classList.toggle('on', sound); if (sound) beep(660); };
+  $('#bOut2').onclick = async () => { await api.logout(); location.reload(); };
+}
+
+function start() {
+  first = true; files = []; msgs = []; cur = null;
+  if (me.role === 'gm') shellGM(); else shellPlayer();
+  bindTop(); bindViewer();
+  api.subscribe(() => refresh(), ids => { online = ids; render(); });
+  refresh(); setInterval(refresh, 15000);
+}
+
+async function refresh() {
+  if (busy) return; busy = true;
+  try {
+    const [f, m] = await Promise.all([api.files(), api.messages()]);
+    if (me.role === 'gm') players = await api.players();
+    const hs = await api.hotspots(); spots = hs.spots; counts = hs.counts;
+    const kf = new Set(files.map(x => x.id)), km = new Set(msgs.map(x => x.id));
+    const nf = f.filter(x => !kf.has(x.id)), nm = m.filter(x => !km.has(x.id) && x.sender_id !== me.id);
+    files = f; msgs = m;
+    if (!first) {
+      if (me.role !== 'gm' && nf.length) { flash('NEW DATA RECEIVED · ' + nf.map(x => x.title).join(' / ')); beep(880); }
+      else if (nm.length) { beep(520); if (me.role !== 'gm') flash('INCOMING TRANSMISSION'); }
+    }
+    first = false;
+    if (cur && !files.find(x => x.id === cur)) { cur = null; if (me.role !== 'gm') { showFile(null); flash('ACCESS TO ITEM REVOKED'); } }
+    if (me.role === 'gm' && !thread && players.length) thread = players[0].id;
+    status(''); render();
+  } catch (e) { status('LINK ERROR · ' + (e.message || e)); }
+  finally { busy = false; }
+}
+async function act(fn) { try { await fn(); api.ping(); await refresh(); } catch (e) { status('ERROR · ' + (e.message || e)); } }
+function render() { if (!me) return; if (me.role === 'gm') { renderGM(); renderClues(); } else renderPlayer(); renderSpots(); }
+
+function logHTML(list) {
+  if (!list.length) return '<div class="empty">No transmissions.</div>';
+  return list.map(m => {
+    const mine = m.sender_id === me.id, f = m.file_id && files.find(x => x.id === m.file_id);
+    const who = mine ? 'YOU' : (me.role === 'gm' ? (players.find(p => p.id === m.sender_id)?.callsign || 'OFFICER') : 'DISPATCH');
+    return `<div class="msg ${mine ? 'me' : 'them'}"><div class="w">${hhmm(m.created_at)} · ${esc(who)}</div>${esc(m.body)}${f ? `\n<a data-open="${esc(f.id)}">[ OPEN · ${esc(f.title)} ]</a>` : ''}</div>`;
+  }).join('');
+}
+function setLog(html) { const el = $('#log'); const stick = el.scrollHeight - el.scrollTop - el.clientHeight < 60; if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; if (stick || first) el.scrollTop = el.scrollHeight; } }
+
+/* ================= PLAYER ================= */
+function readout() {
+  const el = $('#ro'); if (!el) return;
+  const f = files.find(x => x.id === cur), tot = Object.values(counts).reduce((a, b) => a + b, 0), got = spots.filter(s => s.found.includes(me.id)).length;
+  el.innerHTML = `UNIT    <b>${esc(me.callsign)}</b>\nLINK    <b>${$('#status') && $('#status').textContent ? 'FAULT' : 'ONLINE'}</b>\nFILES   <b>${files.length}</b>\nEVID    <b>${got}/${tot}</b>\n\nITEM    <b>${esc(f ? f.title : '—')}</b>\nZOOM    <b>${$('#wrap') ? view.z.toFixed(1) + 'X' : '—'}</b>\nCTR     <b>${esc(($('#vc').textContent || '—').replace('CTR ', ''))}</b>\n\nKEYS 1-9 BELOW:\nJUMP TO SECTOR`;
+}
+const creadKey = () => 'rdu_cread_' + me.id;
+function shellPlayer() {
+  $('#app').innerHTML = topBar('<button id="bCase" class="on">Case file<span id="cnt2"></span></button><span class="tag" id="cnt">Evidence 0</span>',
+    '<button id="bVoice">Voice cmd</button><button id="bGrid" class="on">Grid</button><button id="bComms">Comms<span id="unr"></span></button>') + `
+    <div class="main player">
+      <div class="hw"><div class="plate">RDU · PHOTO ANALYSIS · UNIT ${esc(me.callsign.slice(0, 3).toUpperCase())}-7</div><div class="grille"></div><div class="dials"><i></i><i></i><i></i></div><div class="leds"><i class="g"></i><i></i><i class="a"></i><i></i></div></div>
+      <div class="center">${viewerHTML()}</div>
+      <div class="hw"><div class="readout" id="ro"></div><div class="leds"><i></i><i class="a"></i><i class="a"></i></div>
+        <div class="keypad" id="keypad">${[...Array(9)].map((_, i) => `<button data-sec="${i}" title="Sector ${i + 1}"><i></i></button>`).join('')}</div></div>
+      <div class="drawer l open" id="dCase"><div class="panel"><h3><span>Case file</span><span>click item to load</span></h3><div class="scroll" id="list"></div></div></div>
+      <div class="drawer r" id="dComms"><div class="panel"><h3><span>Comms · dispatch</span></h3>
+        <div class="scroll log" id="log"></div>
+        <form class="send" id="sf"><div class="row"><span style="color:var(--amber)">&gt;</span><input id="si" class="grow free" placeholder="Request to dispatch…" maxlength="2000" autocomplete="off"><button class="pri">Send</button></div></form>
+      </div></div>
+    </div>`;
+  const tog = (id, btn, on) => { const o = $(id).classList.toggle('open', on); $(btn).classList.toggle('on', o); return o; };
+  $('#bCase').onclick = () => tog('#dCase', '#bCase');
+  $('#bComms').onclick = () => { if (tog('#dComms', '#bComms')) { localStorage.setItem(creadKey(), String(Date.now())); const l = $('#log'); l.scrollTop = l.scrollHeight; $('#si').focus(); renderPlayer(); } };
+  $('#list').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { openItem(b.dataset.id); tog('#dCase', '#bCase', false); } };
+  $('#log').onclick = e => { const a = e.target.closest('[data-open]'); if (a) { openItem(a.dataset.open); tog('#dComms', '#bComms', false); } };
+  $('#sf').onsubmit = e => { e.preventDefault(); const v = $('#si').value.trim(); if (!v) return; $('#si').value = ''; localStorage.setItem(creadKey(), String(Date.now() + 2000)); act(() => api.send(me.id, v)); };
+}
+function openItem(id) {
+  const f = files.find(x => x.id === id); if (!f) return;
+  cur = id; const s = getJSON(seenKey(), []); if (!s.includes(id)) { s.push(id); localStorage.setItem(seenKey(), JSON.stringify(s)); }
+  showFile(f); renderPlayer();
+}
+function renderPlayer() {
+  const seen = getJSON(seenKey(), []); let html = '', cat = null;
+  files.forEach(f => {
+    if (f.category !== cat) { cat = f.category; html += `<div class="cat">// ${esc(cat)}</div>`; }
+    html += `<button class="item ${f.id === cur ? 'sel' : ''}" data-id="${esc(f.id)}"><span class="k">${KLABEL[f.kind] || 'DAT'}</span><span class="t">${esc(f.title)}</span>${seen.includes(f.id) ? '' : '<span class="new">NEW</span>'}</button>`;
+  });
+  $('#list').innerHTML = html || '<div class="empty">No data released to this terminal yet.</div>';
+  const tot = Object.values(counts).reduce((a, b) => a + b, 0), got = spots.filter(s => s.found.includes(me.id)).length;
+  $('#cnt').textContent = tot ? `Evidence ${got}/${tot}` : 'Files ' + files.length;
+  const nn = files.filter(f => !seen.includes(f.id)).length; $('#cnt2').innerHTML = nn ? `<span class="badge">${nn}</span>` : '';
+  if ($('#dComms').classList.contains('open') && document.hasFocus()) localStorage.setItem(creadKey(), String(Date.now()));
+  const lr = +localStorage.getItem(creadKey()) || 0, un = msgs.filter(m => m.sender_id !== me.id && new Date(m.created_at).getTime() > lr).length;
+  $('#unr').innerHTML = un ? `<span class="badge">${un}</span>` : ''; readout();
+  setLog(logHTML(msgs));
+}
+
+/* ================= GAME MASTER ================= */
+function shellGM() {
+  $('#app').innerHTML = topBar('<span class="tag">Master console</span>') + `
+    <div class="main gm">
+      <div class="panel">
+        <h3><span>Data bank · who sees what</span><span id="fcnt"></span></h3>
+        <div class="tools">
+          <div class="row"><input id="ucat" placeholder="Category (e.g. Maps)" list="cats" style="width:220px"><datalist id="cats"></datalist>
+            <input id="ufile" type="file" multiple class="grow"><button id="ubtn" class="pri">Upload</button></div>
+          <div class="row"><input id="ttitle" class="free" placeholder="Text record title" style="width:220px"><textarea id="tbody" class="grow" rows="1" placeholder="Text record body (dossier, report, message)…"></textarea><button id="tbtn">Add text</button></div>
+        </div>
+        <div class="scroll" id="gmfiles"></div>
+      </div>
+      <div class="panel"><h3><span>Comms · requests</span></h3>
+        <div class="tabs" id="tabs"></div>
+        <div class="scroll log" id="log"></div>
+        <form class="send" id="sf">
+          <select id="attach"><option value="">Attach + release file (optional)</option></select>
+          <div class="row"><input id="si" class="grow free" placeholder="Reply as dispatch…" maxlength="2000" autocomplete="off"><button class="pri">Send</button></div>
+          <div class="row"><span class="grow"></span><button type="button" id="bClear" class="danger">Clear this channel</button></div>
+        </form>
+      </div>
+    </div>
+    <div class="overlay" id="ov"><div class="row"><span class="grow" style="color:var(--amber)">Preview</span><button id="ovx">Close</button></div><div class="ovb"><div class="center">${viewerHTML()}</div>
+      <div class="panel"><h3><span>Hidden evidence</span><span id="clc"></span></h3><div class="scroll" id="cll"></div>
+        <form id="cf"><input id="cl1" class="free" placeholder="Evidence name (players see it when found)" maxlength="80"><textarea id="cl2" rows="3" placeholder="What the detail reveals…"></textarea>
+          <div class="row"><button class="pri grow">Save</button><button type="button" id="cfx">Cancel</button></div></form></div></div></div>`;
+  const closeForm = () => { pendingRect = null; $('#cf').style.display = 'none'; $('#cl1').value = ''; $('#cl2').value = ''; };
+  $('#cfx').onclick = closeForm;
+  $('#cf').onsubmit = e => { e.preventDefault(); const l = $('#cl1').value.trim(), c = $('#cl2').value.trim(), r = pendingRect, id = cur; if (!l || !r || !id) return; closeForm(); act(() => api.addHotspot(id, r, l, c)); };
+  $('#cll').onclick = e => { const b = e.target.closest('button[data-h]'); if (b) act(() => api.deleteHotspot(b.dataset.h)); };
+  $('#ovx').onclick = () => { $('#ov').classList.remove('show'); cur = null; markMode = false; $('#bMark').classList.remove('on'); showFile(null); };
+  $('#ubtn').onclick = () => {
+    const fl = [...$('#ufile').files], cat = ($('#ucat').value.trim() || 'EVIDENCE').toUpperCase(); if (!fl.length) return;
+    act(async () => { for (let i = 0; i < fl.length; i++) { status(`UPLOADING ${i + 1}/${fl.length}…`); await api.upload(fl[i], cat); } $('#ufile').value = ''; });
+  };
+  $('#tbtn').onclick = () => {
+    const t = $('#ttitle').value.trim(), b = $('#tbody').value, cat = ($('#ucat').value.trim() || 'REPORTS').toUpperCase(); if (!t || !b.trim()) return;
+    act(async () => { await api.addText(t, cat, b); $('#ttitle').value = ''; $('#tbody').value = ''; });
+  };
+  const tb = $('#gmfiles');
+  tb.addEventListener('change', e => {
+    const el = e.target, id = el.closest('tr')?.dataset.id; if (!id) return;
+    if (el.dataset.f === 'all') act(() => api.updateFile(id, { visible_all: el.checked }));
+    else if (el.dataset.f === 'p') act(() => api.setAccess(id, el.dataset.u, el.checked));
+    else if (el.dataset.f === 'title' && el.value.trim()) act(() => api.updateFile(id, { title: el.value.trim() }));
+    else if (el.dataset.f === 'cat' && el.value.trim()) act(() => api.updateFile(id, { category: el.value.trim().toUpperCase() }));
+  });
+  tb.addEventListener('click', e => {
+    const b = e.target.closest('button[data-a]'); if (!b) return; const f = files.find(x => x.id === b.closest('tr').dataset.id); if (!f) return;
+    if (b.dataset.a === 'view') { cur = f.id; $('#ov').classList.add('show'); showFile(f); }
+    if (b.dataset.a === 'del') { if (b.dataset.sure) act(() => api.deleteFile(f)); else { b.dataset.sure = 1; b.textContent = 'Sure?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Del'; }, 3000); } }
+  });
+  $('#tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; thread = b.dataset.t; markRead(); renderGM(); const l = $('#log'); l.scrollTop = l.scrollHeight; };
+  $('#log').onclick = e => { const a = e.target.closest('[data-open]'); const f = a && files.find(x => x.id === a.dataset.open); if (f) { cur = f.id; $('#ov').classList.add('show'); showFile(f); } };
+  $('#sf').onsubmit = e => {
+    e.preventDefault(); if (!thread) return;
+    const fid = $('#attach').value, f = files.find(x => x.id === fid), v = $('#si').value.trim() || (f ? 'FILE TRANSMITTED' : ''); if (!v) return;
+    $('#si').value = ''; $('#attach').value = '';
+    act(async () => { if (f && !f.visible_all) await api.setAccess(f.id, thread, true); await api.send(thread, v, f ? f.id : null); markRead(); });
+  };
+  $('#bClear').onclick = e => { const b = e.currentTarget; if (!thread) return; if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'Clear this channel'; act(() => api.clearChat(thread)); } else { b.dataset.sure = 1; b.textContent = 'Sure? click again'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'Clear this channel'; }, 3000); } };
+}
+function renderClues() {
+  const list = spots.filter(s => s.file_id === cur), el = $('#cll'); if (!el) return;
+  const h = list.map(s => `<div class="clue"><div class="row"><b class="grow">${esc(s.label)}</b><button data-h="${esc(s.id)}" class="danger">Del</button></div>${esc(s.clue)}<small>Found by: ${esc(s.found.map(u => players.find(p => p.id === u)?.callsign).filter(Boolean).join(', ') || 'nobody yet')}</small></div>`).join('')
+    || '<div class="empty">No hidden evidence in this image. Press MARK EVIDENCE and drag a rectangle over a detail.</div>';
+  if (el.dataset.h !== h) { el.innerHTML = h; el.dataset.h = h; }
+  $('#clc').textContent = list.length || '';
+}
+function markRead() { const r = getJSON(readKey(), {}); r[thread] = Date.now(); localStorage.setItem(readKey(), JSON.stringify(r)); }
+function renderGM() {
+  const dot = id => `<span class="dot ${online.includes(id) ? 'on' : ''}"></span>`;
+  const ae = document.activeElement, typing = ae && ae.closest && ae.closest('#gmfiles') && ae.type === 'text';
+  if (!typing) {
+    let h = `<table><thead><tr><th>Title</th><th>Category</th><th>Type</th><th class="c">All</th>${players.map(p => `<th class="c">${dot(p.id)}${esc(p.callsign)}</th>`).join('')}<th></th></tr></thead><tbody>`;
+    files.forEach(f => {
+      h += `<tr data-id="${esc(f.id)}"><td><input type="text" class="free" data-f="title" value="${esc(f.title)}"></td><td><input type="text" data-f="cat" value="${esc(f.category)}" style="min-width:90px"></td><td>${KLABEL[f.kind] || 'DAT'}${counts[f.id] ? ' ◆' + counts[f.id] : ''}</td>
+        <td class="c"><input type="checkbox" data-f="all" ${f.visible_all ? 'checked' : ''}></td>
+        ${players.map(p => `<td class="c"><input type="checkbox" data-f="p" data-u="${esc(p.id)}" ${f.visible_all ? 'checked disabled' : (f.access.includes(p.id) ? 'checked' : '')}></td>`).join('')}
+        <td><button data-a="view">View</button> <button data-a="del" class="danger">Del</button></td></tr>`;
+    });
+    h += '</tbody></table>' + (files.length ? '' : '<div class="empty">Data bank is empty. Upload files above.</div>') + (players.length ? '' : '<div class="empty">No player accounts yet.</div>');
+    const el = $('#gmfiles'); if (el.dataset.h !== h) { const st = el.scrollTop; el.innerHTML = h; el.dataset.h = h; el.scrollTop = st; }
+    $('#cats').innerHTML = [...new Set(files.map(f => f.category))].map(c => `<option value="${esc(c)}">`).join('');
+  }
+  $('#fcnt').textContent = files.length + ' items';
+  const read = getJSON(readKey(), {});
+  $('#tabs').innerHTML = players.map(p => {
+    const n = msgs.filter(m => m.player_id === p.id && m.sender_id === p.id && new Date(m.created_at).getTime() > (read[p.id] || 0)).length;
+    return `<button data-t="${esc(p.id)}" class="${p.id === thread ? 'on' : ''}">${dot(p.id)}${esc(p.callsign)}${n && p.id !== thread ? `<span class="badge">${n}</span>` : ''}</button>`;
+  }).join('') || '<span class="empty" style="padding:4px">No players</span>';
+  if (thread && document.hasFocus()) markRead();
+  const at = $('#attach'), keep = at.value, opts = '<option value="">Attach + release file (optional)</option>' + files.map(f => `<option value="${esc(f.id)}">${esc(f.category)} · ${esc(f.title)}</option>`).join('');
+  if (at.dataset.h !== opts) { at.innerHTML = opts; at.dataset.h = opts; at.value = keep; }
+  setLog(logHTML(msgs.filter(m => m.player_id === thread)));
+}
+
+/* ================= BOOT ================= */
+(async () => {
+  try {
+    if (!DEMO && !window.supabase) throw new Error('Supabase library failed to load (check internet connection)');
+    api = DEMO ? demoApi() : supaApi();
+    me = await api.session();
+    if (me) start(); else renderLogin();
+  } catch (e) { api = api || demoApi(); renderLogin(e.message || String(e)); }
+})();
+})();
+</script>
+</body>
+</html>
