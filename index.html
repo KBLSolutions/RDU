@@ -137,6 +137,33 @@ body{background:radial-gradient(ellipse at 50% 20%,#123246 0%,#071219 55%,#02060
 .drawer.open{transform:none}
 .top .badge{margin-left:8px}
 @media(max-width:1150px){.hw{display:none}.main.player{grid-template-columns:minmax(0,1fr)}}
+
+/* ===== profiles ===== */
+.gal{position:absolute;inset:14px 22px;z-index:19;display:none;flex-direction:column;border:1px solid var(--line);background:rgba(4,10,15,.97);box-shadow:0 0 60px #000}
+.gal.open{display:flex}
+.gal h3{margin:0;padding:12px 16px;font-weight:400;color:var(--amber);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.gal h3 big{font-size:26px;letter-spacing:.2em;-webkit-text-stroke:1px var(--blue);color:transparent;margin-right:14px}
+.ggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:16px;padding:16px}
+.gsec{padding:14px 16px 0;color:var(--dim)}
+.gcard{padding:0;display:flex;flex-direction:column;text-align:left;background:#061018;border:1px solid var(--line);position:relative}
+.gcard:hover{border-color:var(--amber)}
+.gcard .th{aspect-ratio:4/3;background:#0b1c26 center/cover no-repeat;filter:grayscale(1) sepia(1) hue-rotate(140deg) saturate(1.6) contrast(1.05);display:flex;align-items:center;justify-content:center;color:var(--dim);font-size:34px}
+.gcard .nm{padding:8px 10px;color:var(--blue);border-top:1px solid var(--line);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gcard .new{position:absolute;top:6px;right:6px}
+.pcard{width:min(94%,1150px);max-height:calc(100% - 120px);overflow:auto;margin-top:26px;border:1px solid #2c6a7c;background:linear-gradient(160deg,#0b2b33,#06161b);color:#a9e3e6;cursor:default;box-shadow:inset 0 0 80px rgba(0,0,0,.6);display:flex;flex-direction:column}
+.ptop{display:flex;align-items:flex-end;gap:16px;padding:12px 18px;border-bottom:1px solid #2c6a7c;font-size:13px;letter-spacing:.3em}
+.plogo{font-size:38px;line-height:1;letter-spacing:.12em;-webkit-text-stroke:1.5px #a9e3e6;color:transparent}
+.pname{padding:12px 18px;font-size:clamp(20px,2.6vw,34px);letter-spacing:.3em;border-bottom:1px solid #2c6a7c;color:#d6f6f7}
+.pbody{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);min-height:0}
+.pbody.nophoto{grid-template-columns:1fr}
+.pfields{padding:6px 18px 14px;border-right:1px solid #2c6a7c}
+.ph{padding:12px 0 8px;font-size:17px;letter-spacing:.3em;border-bottom:1px solid #2c6a7c;display:flex;justify-content:space-between}.ph i{font-style:normal;opacity:.6}
+.pr{display:flex;justify-content:space-between;gap:16px;padding:9px 0;border-bottom:1px solid rgba(169,227,230,.35);text-transform:none;letter-spacing:.06em}
+.pr span{font-weight:700;color:#d6f6f7}.pr b{font-weight:400;letter-spacing:.14em;text-align:right}
+.pphoto{padding:14px;display:flex;align-items:center;justify-content:center;min-height:240px}
+.pphoto img{max-width:100%;max-height:52vh;border-radius:10px;filter:grayscale(1) sepia(1) hue-rotate(140deg) saturate(1.5) contrast(1.1);box-shadow:0 0 0 1px #2c6a7c}
+.pfoot{display:flex;justify-content:space-between;padding:10px 18px;border-top:1px solid #2c6a7c;font-size:12px;letter-spacing:.2em;margin-top:auto}
+.pcard>*{flex:none}.pr{padding:7px 0}
 </style>
 </head>
 <body>
@@ -153,7 +180,9 @@ const TITLE = CFG.TITLE || 'LAPD // REP-DETECT UNIT';
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kindOf = m => !m ? 'file' : m.startsWith('image/') ? 'image' : m === 'application/pdf' ? 'pdf' : m.startsWith('audio/') ? 'audio' : m.startsWith('video/') ? 'video' : 'file';
-const KLABEL = {image:'IMG', pdf:'PDF', audio:'AUD', video:'VID', text:'TXT', file:'DAT'};
+const KLABEL = {image:'IMG', pdf:'PDF', audio:'AUD', video:'VID', text:'TXT', file:'DAT', profile:'PRF'};
+// what goes to the Profiles section: built profile cards, and any file whose category is Characters / NPC / Profiles
+const isProfile = f => f.kind === 'profile' || /^(PROFILES?|CHARACTERS?|NPCS?)$/i.test((f.category || '').trim());
 const hhmm = t => new Date(t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
 
 /* ================= DATA LAYER: SUPABASE ================= */
@@ -190,6 +219,11 @@ function supaApi() {
       ok(await sb.from('files').insert({ title: file.name.replace(/\.[^.]+$/, ''), category, kind: kindOf(file.type), path }));
     },
     async addText(title, category, body) { ok(await sb.from('files').insert({ title, category, kind: 'text', body })); },
+    async addProfile(title, category, body, photo) {
+      let path = null;
+      if (photo) { const ext = ((photo.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg').slice(0, 8); path = crypto.randomUUID() + '.' + ext; ok(await sb.storage.from('evidence').upload(path, photo, { contentType: photo.type || undefined })); }
+      ok(await sb.from('files').insert({ title, category, kind: 'profile', body, path }));
+    },
     async updateFile(id, patch) { ok(await sb.from('files').update(patch).eq('id', id)); },
     async setAccess(fileId, userId, on) {
       if (on) ok(await sb.from('file_access').upsert({ file_id: fileId, user_id: userId }));
@@ -222,7 +256,7 @@ function supaApi() {
 
 /* ================= DATA LAYER: DEMO (no server, this browser only) ================= */
 function demoApi() {
-  const K = 'rdu_demo_v2';
+  const K = 'rdu_demo_v3';
   const pic = (t, hue) => 'data:image/svg+xml;utf8,' + encodeURIComponent(
     `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="800"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue},30%,22%)"/><stop offset="1" stop-color="#05080b"/></linearGradient></defs><rect width="1200" height="800" fill="url(#g)"/><rect x="120" y="140" width="300" height="420" fill="hsl(${hue},25%,45%)" opacity=".35"/><rect x="700" y="260" width="360" height="300" fill="#000" opacity=".45"/><circle cx="880" cy="330" r="60" fill="hsl(${hue},40%,60%)" opacity=".5"/><text x="600" y="720" fill="#cfe6f7" font-family="monospace" font-size="34" text-anchor="middle">${t}</text></svg>`);
   const init = () => ({
@@ -231,6 +265,7 @@ function demoApi() {
       {id:'f1',title:'Crime scene 01',category:'PHOTOS',kind:'image',url:pic('DEMO IMAGE · CRIME SCENE 01',200),body:'Sample picture. Upload your own from the master console.',visible_all:true,access:[],created_at:Date.now()},
       {id:'f2',title:'Street camera 14',category:'PHOTOS',kind:'image',url:pic('DEMO IMAGE · STREET CAMERA 14',30),body:'',visible_all:false,access:['p1'],created_at:Date.now()},
       {id:'f3',title:'Briefing',category:'REPORTS',kind:'text',body:'CASE BRIEFING\n\nThis is a demo record. In demo mode everything lives in this browser only.\n\nLog in as MASTER to open the game master console,\nor as DECKARD / GAFF / HOLDEN to see a player terminal.\nOpen a second tab to try both sides at once.',visible_all:true,access:[],created_at:Date.now()}
+      ,{id:'f4',title:'K-22.07 "Sample"',category:'NPC',kind:'profile',url:null,body:'Blade Runner unit\nType: Nexus-9\nAge: 29\nFunction: Patrol / Recon\nArchetype: Enforcer\nKnown address: Sector 2, Downtown\nStatus: Active',visible_all:true,access:[],created_at:Date.now()}
     ],
     messages: [],
     spots: [{id:'h1',file_id:'f1',x:.683,y:.3375,w:.1,h:.15,label:'Lamp reflection',clue:'A second figure is visible in the reflection. (Demo evidence.)',found:[]}]
@@ -255,6 +290,10 @@ function demoApi() {
       const s = load(); s.files.push({id:uid(),title:file.name.replace(/\.[^.]+$/, ''),category,kind:kindOf(file.type),url,body:'',visible_all:false,access:[],created_at:Date.now()}); save(s);
     },
     async addText(title, category, body) { const s = load(); s.files.push({id:uid(),title,category,kind:'text',body,visible_all:false,access:[],created_at:Date.now()}); save(s); },
+    async addProfile(title, category, body, photo) {
+      const url = photo ? await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(photo); }) : null;
+      const s = load(); s.files.push({id:uid(),title,category,kind:'profile',body,url,visible_all:false,access:[],created_at:Date.now()}); save(s);
+    },
     async updateFile(id, patch) { const s = load(); Object.assign(s.files.find(f => f.id === id), patch); save(s); },
     async setAccess(fid, userId, on) { const s = load(); const f = s.files.find(x => x.id === fid); f.access = f.access.filter(u => u !== userId); if (on) f.access.push(userId); save(s); },
     async deleteFile(f) { const s = load(); s.files = s.files.filter(x => x.id !== f.id); save(s); },
@@ -375,7 +414,7 @@ async function doProbe() {
   } catch (e) { status('PROBE ERROR · ' + (e.message || e)); }
 }
 function hintFor(f) {
-  const out = []; if (f.kind !== 'text' && f.body) out.push(f.body);
+  const out = []; if (f.kind !== 'text' && f.kind !== 'profile' && f.body) out.push(f.body);
   if (me.role !== 'gm') spots.filter(s => s.file_id === f.id && s.found.includes(me.id)).forEach(s => out.push('◆ ' + s.label + (s.clue ? ' — ' + s.clue : '')));
   return out.join('\n') || (f.kind === 'image' ? HELP : f.title);
 }
@@ -488,11 +527,22 @@ function bindViewer() {
   });
 }
 
+function profileCard(f) {
+  const d = document.createElement('div'); d.className = 'pcard';
+  const rows = (f.body || '').split('\n').map(l => l.trim()).filter(Boolean).map(l => { const i = l.indexOf(':');
+    return i > 0 ? `<div class="pr"><span>${esc(l.slice(0, i).trim())}</span><b>${esc(l.slice(i + 1).trim())}</b></div>` : `<div class="ph"><span>${esc(l)}</span><i>///</i></div>`; }).join('');
+  d.innerHTML = `<div class="ptop"><span class="plogo">LAPD</span><span>Profile database</span><span class="grow"></span><span>${esc(f.category)}</span></div>
+    <div class="pname">${esc(f.title)}</div>
+    <div class="pbody ${f.url ? '' : 'nophoto'}"><div class="pfields">${rows || '<div class="pr"><span>No data on file</span><b>—</b></div>'}</div>${f.url ? `<div class="pphoto"><img src="${esc(f.url)}" alt=""></div>` : ''}</div>
+    <div class="pfoot"><span>File no. ${esc(String(f.id).replace(/-/g, '').slice(0, 10).toUpperCase())}</span><span>RDU // Records</span></div>`;
+  return d;
+}
 function showFile(f) {
   clearInterval(typer); clearTimeout(probeT); view.z = 1; view.x = view.y = 0; spotSig = '';
+  $('#grid').style.visibility = f && f.kind === 'profile' ? 'hidden' : '';
   const st = $('#stage'); st.innerHTML = '';
   if (!f) { st.innerHTML = '<div class="idle">ESPER STANDBY<br>SELECT AN ITEM FROM THE CASE FILE</div>'; $('#vh').textContent = 'ESPER · STANDBY'; $('#vs').textContent = 'NO INPUT'; $('#hint').textContent = HELP; applyView(); return; }
-  const mode = { image: 'PHOTO ANALYSIS', pdf: 'DOCUMENT', audio: 'AUDIO', video: 'VIDEO', text: 'RECORD', file: 'DATA' }[f.kind] || 'DATA';
+  const mode = { image: 'PHOTO ANALYSIS', pdf: 'DOCUMENT', audio: 'AUDIO', video: 'VIDEO', text: 'RECORD', file: 'DATA', profile: 'PROFILE' }[f.kind] || 'DATA';
   $('#vh').textContent = `ESPER · ${mode} · ${f.title}`;
   $('#vs').textContent = 'IMAGE STABLE';
   $('#hint').textContent = hintFor(f);
@@ -504,6 +554,7 @@ function showFile(f) {
     i.onload = () => { fit(); applyView(); renderSpots(); };
     i.src = f.url; w.append(i); st.append(w);
   }
+  else if (f.kind === 'profile') { st.append(profileCard(f)); $('#vs').textContent = 'RECORD LOADED'; }
   else if (f.kind === 'pdf') { const i = document.createElement('iframe'); i.src = f.url; i.title = f.title; st.append(i); $('#vs').textContent = 'DOCUMENT LOADED'; }
   else if (f.kind === 'audio' || f.kind === 'video') { const m = document.createElement(f.kind); m.src = f.url; m.controls = true; st.append(m); $('#vs').textContent = 'PLAYBACK READY'; }
   else if (f.kind === 'text') {
@@ -598,13 +649,14 @@ function readout() {
 }
 const creadKey = () => 'rdu_cread_' + me.id;
 function shellPlayer() {
-  $('#app').innerHTML = topBar('<button id="bCase" class="on">Case file<span id="cnt2"></span></button><span class="tag" id="cnt">Evidence 0</span>',
+  $('#app').innerHTML = topBar('<button id="bCase" class="on">Case file<span id="cnt2"></span></button><button id="bProf">Profiles<span id="pnew"></span></button><span class="tag" id="cnt">Evidence 0</span>',
     '<button id="bVoice">Voice cmd</button><button id="bGrid" class="on">Grid</button><button id="bComms">Comms<span id="unr"></span></button>') + `
     <div class="main player">
       <div class="hw"><div class="plate">RDU · PHOTO ANALYSIS · UNIT ${esc(me.callsign.slice(0, 3).toUpperCase())}-7</div><div class="grille"></div><div class="dials"><i></i><i></i><i></i></div><div class="leds"><i class="g"></i><i></i><i class="a"></i><i></i></div></div>
       <div class="center">${viewerHTML()}</div>
       <div class="hw"><div class="readout" id="ro"></div><div class="leds"><i></i><i class="a"></i><i class="a"></i></div>
         <div class="keypad" id="keypad">${[...Array(9)].map((_, i) => `<button data-sec="${i}" title="Sector ${i + 1}"><i></i></button>`).join('')}</div></div>
+      <div class="gal" id="gal"><h3><span><big>LAPD</big>Profile database</span><button id="galx">Close</button></h3><div class="scroll" id="galb"></div></div>
       <div class="drawer l open" id="dCase"><div class="panel"><h3><span>Case file</span><span>click item to load</span></h3><div class="scroll" id="list"></div></div></div>
       <div class="drawer r" id="dComms"><div class="panel"><h3><span>Comms · dispatch</span></h3>
         <div class="scroll log" id="log"></div>
@@ -613,6 +665,9 @@ function shellPlayer() {
     </div>`;
   const tog = (id, btn, on) => { const o = $(id).classList.toggle('open', on); $(btn).classList.toggle('on', o); return o; };
   $('#bCase').onclick = () => tog('#dCase', '#bCase');
+  $('#bProf').onclick = () => { if (tog('#gal', '#bProf')) tog('#dCase', '#bCase', false); };
+  $('#galx').onclick = () => tog('#gal', '#bProf', false);
+  $('#galb').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { openItem(b.dataset.id); tog('#gal', '#bProf', false); } };
   $('#bComms').onclick = () => { if (tog('#dComms', '#bComms')) { localStorage.setItem(creadKey(), String(Date.now())); const l = $('#log'); l.scrollTop = l.scrollHeight; $('#si').focus(); renderPlayer(); } };
   $('#list').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { openItem(b.dataset.id); tog('#dCase', '#bCase', false); } };
   $('#log').onclick = e => { const a = e.target.closest('[data-open]'); if (a) { openItem(a.dataset.open); tog('#dComms', '#bComms', false); } };
@@ -625,14 +680,23 @@ function openItem(id) {
 }
 function renderPlayer() {
   const seen = getJSON(seenKey(), []); let html = '', cat = null;
-  files.forEach(f => {
+  const profs = files.filter(isProfile); let gh = '', gc = null;
+  profs.forEach(f => {
+    if (f.category !== gc) { gh += (gc === null ? '' : '</div>') + `<div class="gsec">// ${esc(f.category)}</div><div class="ggrid">`; gc = f.category; }
+    const pic = (f.kind === 'image' || f.kind === 'profile') && f.url;
+    gh += `<button class="gcard" data-id="${esc(f.id)}"><div class="th" ${pic ? `style="background-image:url('${esc(f.url)}')"` : ''}>${pic ? '' : '?'}</div><div class="nm">${esc(f.title)}</div>${seen.includes(f.id) ? '' : '<span class="new">NEW</span>'}</button>`;
+  });
+  gh = gh ? gh + '</div>' : '<div class="empty">No profiles released to this terminal yet.</div>';
+  const ge = $('#galb'); if (ge.dataset.h !== gh) { ge.innerHTML = gh; ge.dataset.h = gh; }
+  const pn = profs.filter(f => !seen.includes(f.id)).length; $('#pnew').innerHTML = pn ? `<span class="badge">${pn}</span>` : '';
+  files.filter(f => !isProfile(f)).forEach(f => {
     if (f.category !== cat) { cat = f.category; html += `<div class="cat">// ${esc(cat)}</div>`; }
     html += `<button class="item ${f.id === cur ? 'sel' : ''}" data-id="${esc(f.id)}"><span class="k">${KLABEL[f.kind] || 'DAT'}</span><span class="t">${esc(f.title)}</span>${seen.includes(f.id) ? '' : '<span class="new">NEW</span>'}</button>`;
   });
   $('#list').innerHTML = html || '<div class="empty">No data released to this terminal yet.</div>';
   const tot = Object.values(counts).reduce((a, b) => a + b, 0), got = spots.filter(s => s.found.includes(me.id)).length;
   $('#cnt').textContent = tot ? `Evidence ${got}/${tot}` : 'Files ' + files.length;
-  const nn = files.filter(f => !seen.includes(f.id)).length; $('#cnt2').innerHTML = nn ? `<span class="badge">${nn}</span>` : '';
+  const nn = files.filter(f => !isProfile(f) && !seen.includes(f.id)).length; $('#cnt2').innerHTML = nn ? `<span class="badge">${nn}</span>` : '';
   if ($('#dComms').classList.contains('open') && document.hasFocus()) localStorage.setItem(creadKey(), String(Date.now()));
   const lr = +localStorage.getItem(creadKey()) || 0, un = msgs.filter(m => m.sender_id !== me.id && new Date(m.created_at).getTime() > lr).length;
   $('#unr').innerHTML = un ? `<span class="badge">${un}</span>` : ''; readout();
@@ -646,9 +710,13 @@ function shellGM() {
       <div class="panel">
         <h3><span>Data bank · who sees what</span><span id="fcnt"></span></h3>
         <div class="tools">
-          <div class="row"><input id="ucat" placeholder="Category (e.g. Maps)" list="cats" style="width:220px"><datalist id="cats"></datalist>
+          <div class="row"><select id="usec" style="width:220px"><option value="">To: Case file</option><option value="CHARACTERS">To: Profiles · Characters</option><option value="NPC">To: Profiles · NPC</option></select>
+            <input id="ucat" placeholder="Category (e.g. Maps)" list="cats" style="width:180px"><datalist id="cats"></datalist>
             <input id="ufile" type="file" multiple class="grow"><button id="ubtn" class="pri">Upload</button></div>
           <div class="row"><input id="ttitle" class="free" placeholder="Text record title" style="width:220px"><textarea id="tbody" class="grow" rows="1" placeholder="Text record body (dossier, report, message)…"></textarea><button id="tbtn">Add text</button></div>
+<div class="row" style="align-items:flex-start"><div style="width:220px;display:flex;flex-direction:column;gap:6px"><input id="pname" class="free" placeholder='Profile name, e.g. P-31.80 "Percival"'><select id="pgrp"><option value="CHARACTERS">Characters</option><option value="NPC">NPC</option></select></div>
+            <textarea id="pbody" class="grow" rows="3" placeholder="One field per line —  Type: Nexus-9 / Age: 31 / Status: Active.  A line without a colon becomes a heading."></textarea>
+            <div style="display:flex;flex-direction:column;gap:6px;width:230px"><input id="pphoto" type="file" accept="image/*"><button id="pbtn">Add profile card</button></div></div>
         </div>
         <div class="scroll" id="gmfiles"></div>
       </div>
@@ -672,12 +740,16 @@ function shellGM() {
   $('#cll').onclick = e => { const b = e.target.closest('button[data-h]'); if (b) act(() => api.deleteHotspot(b.dataset.h)); };
   $('#ovx').onclick = () => { $('#ov').classList.remove('show'); cur = null; markMode = false; $('#bMark').classList.remove('on'); showFile(null); };
   $('#ubtn').onclick = () => {
-    const fl = [...$('#ufile').files], cat = ($('#ucat').value.trim() || 'EVIDENCE').toUpperCase(); if (!fl.length) return;
+    const fl = [...$('#ufile').files], cat = ($('#usec').value || $('#ucat').value.trim() || 'EVIDENCE').toUpperCase(); if (!fl.length) return;
     act(async () => { for (let i = 0; i < fl.length; i++) { status(`UPLOADING ${i + 1}/${fl.length}…`); await api.upload(fl[i], cat); } $('#ufile').value = ''; });
   };
   $('#tbtn').onclick = () => {
     const t = $('#ttitle').value.trim(), b = $('#tbody').value, cat = ($('#ucat').value.trim() || 'REPORTS').toUpperCase(); if (!t || !b.trim()) return;
     act(async () => { await api.addText(t, cat, b); $('#ttitle').value = ''; $('#tbody').value = ''; });
+  };
+  $('#pbtn').onclick = () => {
+    const n = $('#pname').value.trim(), b = $('#pbody').value, ph = $('#pphoto').files[0] || null; if (!n) return;
+    act(async () => { status('SAVING PROFILE…'); await api.addProfile(n, $('#pgrp').value, b, ph); $('#pname').value = ''; $('#pbody').value = ''; $('#pphoto').value = ''; });
   };
   const tb = $('#gmfiles');
   tb.addEventListener('change', e => {
