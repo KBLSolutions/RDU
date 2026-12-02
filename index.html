@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- RDU TERMINAL build 5 (profiles as name list) -->
+<!-- RDU TERMINAL build 6 (profiles open as plain picture) -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -169,6 +169,11 @@ body{background:radial-gradient(ellipse at 50% 20%,#123246 0%,#071219 55%,#02060
 .prow{display:flex;width:100%;gap:18px;align-items:baseline;text-align:left;border:0;border-bottom:1px solid #102533;background:none;padding:13px 10px;font-size:17px}
 .prow:hover,.prow.sel{background:var(--panel2);color:var(--amber);box-shadow:inset 3px 0 0 var(--amber)}
 .prow .k{color:var(--dim);font-size:13px}.prow .t{flex:1}
+#galv{display:none;flex:1;min-height:0;align-items:center;justify-content:center;padding:18px;background:#02060a}
+#galv img{max-width:100%;max-height:100%;object-fit:contain;user-select:none}
+#galv .pcard{margin:0;max-height:100%}
+.gal.view #galv{display:flex}.gal.view #galb{display:none}
+#galback{display:none}.gal.view #galback{display:inline-block}
 </style>
 </head>
 <body>
@@ -575,7 +580,7 @@ function renderLogin(err) {
   $('#app').innerHTML = `
     <form class="login" id="lf">
       <h1>${esc(TITLE)}</h1>
-      <small>Secure terminal · authorised personnel only · build 5 ${DEMO ? '<span class="demo">DEMO MODE</span>' : ''}</small>
+      <small>Secure terminal · authorised personnel only · build 6 ${DEMO ? '<span class="demo">DEMO MODE</span>' : ''}</small>
       <input id="lu" class="free" placeholder="ID" autocomplete="username" autofocus>
       <input id="lp" class="free" type="password" placeholder="Access code" autocomplete="current-password">
       <div class="err" id="le">${esc(err || (DEMO ? 'Demo logins: master / deckard / gaff / holden' : ''))}</div>
@@ -661,7 +666,7 @@ function shellPlayer() {
       <div class="center">${viewerHTML()}</div>
       <div class="hw"><div class="readout" id="ro"></div><div class="leds"><i></i><i class="a"></i><i class="a"></i></div>
         <div class="keypad" id="keypad">${[...Array(9)].map((_, i) => `<button data-sec="${i}" title="Sector ${i + 1}"><i></i></button>`).join('')}</div></div>
-      <div class="gal" id="gal"><h3><span><big>LAPD</big>Profile database · personal files</span><button id="galx">Close</button></h3><div class="scroll" id="galb"></div></div>
+      <div class="gal" id="gal"><h3><span><big>LAPD</big><span id="galt">Profile database · personal files</span></span><span><button id="galback">Back to list</button> <button id="galx">Close</button></span></h3><div class="scroll" id="galb"></div><div id="galv"></div></div>
       <div class="drawer l open" id="dCase"><div class="panel"><h3><span>Case file</span><span>click item to load</span></h3><div class="scroll" id="list"></div></div></div>
       <div class="drawer r" id="dComms"><div class="panel"><h3><span>Comms · dispatch</span></h3>
         <div class="scroll log" id="log"></div>
@@ -670,23 +675,36 @@ function shellPlayer() {
     </div>`;
   const tog = (id, btn, on) => { const o = $(id).classList.toggle('open', on); $(btn).classList.toggle('on', o); return o; };
   $('#bCase').onclick = () => tog('#dCase', '#bCase');
-  $('#bProf').onclick = () => { if (tog('#gal', '#bProf')) tog('#dCase', '#bCase', false); };
-  $('#galx').onclick = () => tog('#gal', '#bProf', false);
-  $('#galb').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { openItem(b.dataset.id); tog('#gal', '#bProf', false); } };
+  $('#bProf').onclick = () => { closeProfile(); if (tog('#gal', '#bProf')) tog('#dCase', '#bCase', false); };
+  $('#galx').onclick = () => { closeProfile(); tog('#gal', '#bProf', false); };
+  $('#galback').onclick = closeProfile;
+  $('#galb').onclick = e => { const b = e.target.closest('[data-id]'); if (b) openProfile(b.dataset.id); };
   $('#bComms').onclick = () => { if (tog('#dComms', '#bComms')) { localStorage.setItem(creadKey(), String(Date.now())); const l = $('#log'); l.scrollTop = l.scrollHeight; $('#si').focus(); renderPlayer(); } };
   $('#list').onclick = e => { const b = e.target.closest('[data-id]'); if (b) { openItem(b.dataset.id); tog('#dCase', '#bCase', false); } };
   $('#log').onclick = e => { const a = e.target.closest('[data-open]'); if (a) { openItem(a.dataset.open); tog('#dComms', '#bComms', false); } };
   $('#sf').onsubmit = e => { e.preventDefault(); const v = $('#si').value.trim(); if (!v) return; $('#si').value = ''; localStorage.setItem(creadKey(), String(Date.now() + 2000)); act(() => api.send(me.id, v)); };
 }
+let curProf = null;
+// personal files open as a plain picture: no grid, no zoom, no analysis tools
+function openProfile(id) {
+  const f = files.find(x => x.id === id); if (!f) return;
+  const s = getJSON(seenKey(), []); if (!s.includes(id)) { s.push(id); localStorage.setItem(seenKey(), JSON.stringify(s)); }
+  curProf = id; const v = $('#galv'); v.innerHTML = '';
+  if (f.url) { const i = new Image(); i.src = f.url; i.alt = f.title; i.draggable = false; v.append(i); } else v.append(profileCard(f));
+  $('#galt').textContent = 'Personal file · ' + f.title; $('#gal').classList.add('view'); renderPlayer();
+}
+function closeProfile() { curProf = null; const g = $('#gal'); if (!g) return; g.classList.remove('view'); $('#galv').innerHTML = ''; $('#galt').textContent = 'Profile database · personal files'; }
 function openItem(id) {
   const f = files.find(x => x.id === id); if (!f) return;
+  if (isProfile(f)) { $('#gal').classList.add('open'); $('#bProf').classList.add('on'); openProfile(id); return; }
   cur = id; const s = getJSON(seenKey(), []); if (!s.includes(id)) { s.push(id); localStorage.setItem(seenKey(), JSON.stringify(s)); }
   showFile(f); renderPlayer();
 }
 function renderPlayer() {
   const seen = getJSON(seenKey(), []); let html = '', cat = null;
+  if (curProf && !files.find(x => x.id === curProf)) { closeProfile(); flash('ACCESS TO FILE REVOKED'); }
   const profs = files.filter(isProfile).sort((a, b) => a.title.localeCompare(b.title));
-  let gh = profs.map((f, n) => `<button class="prow ${f.id === cur ? 'sel' : ''}" data-id="${esc(f.id)}"><span class="k">${String(n + 1).padStart(3, '0')}</span><span class="t">${esc(f.title)}</span>${seen.includes(f.id) ? '' : '<span class="new">NEW</span>'}</button>`).join('');
+  let gh = profs.map((f, n) => `<button class="prow ${f.id === curProf ? 'sel' : ''}" data-id="${esc(f.id)}"><span class="k">${String(n + 1).padStart(3, '0')}</span><span class="t">${esc(f.title)}</span>${seen.includes(f.id) ? '' : '<span class="new">NEW</span>'}</button>`).join('');
   gh = gh ? `<div class="plist">${gh}</div>` : '<div class="empty">No personal files released to this terminal yet.</div>';
   const ge = $('#galb'); if (ge.dataset.h !== gh) { ge.innerHTML = gh; ge.dataset.h = gh; }
   const pn = profs.filter(f => !seen.includes(f.id)).length; $('#pnew').innerHTML = pn ? `<span class="badge">${pn}</span>` : '';
