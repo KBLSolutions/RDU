@@ -164,6 +164,10 @@ body{background:radial-gradient(ellipse at 50% 20%,#123246 0%,#071219 55%,#02060
 .pphoto img{max-width:100%;max-height:52vh;border-radius:10px;filter:grayscale(1) sepia(1) hue-rotate(140deg) saturate(1.5) contrast(1.1);box-shadow:0 0 0 1px #2c6a7c}
 .pfoot{display:flex;justify-content:space-between;padding:10px 18px;border-top:1px solid #2c6a7c;font-size:12px;letter-spacing:.2em;margin-top:auto}
 .pcard>*{flex:none}.pr{padding:7px 0}
+.plist{padding:10px 16px;max-width:900px}
+.prow{display:flex;width:100%;gap:18px;align-items:baseline;text-align:left;border:0;border-bottom:1px solid #102533;background:none;padding:13px 10px;font-size:17px}
+.prow:hover,.prow.sel{background:var(--panel2);color:var(--amber);box-shadow:inset 3px 0 0 var(--amber)}
+.prow .k{color:var(--dim);font-size:13px}.prow .t{flex:1}
 </style>
 </head>
 <body>
@@ -182,7 +186,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const kindOf = m => !m ? 'file' : m.startsWith('image/') ? 'image' : m === 'application/pdf' ? 'pdf' : m.startsWith('audio/') ? 'audio' : m.startsWith('video/') ? 'video' : 'file';
 const KLABEL = {image:'IMG', pdf:'PDF', audio:'AUD', video:'VID', text:'TXT', file:'DAT', profile:'PRF'};
 // what goes to the Profiles section: built profile cards, and any file whose category is Characters / NPC / Profiles
-const isProfile = f => f.kind === 'profile' || /^(PROFILES?|CHARACTERS?|NPCS?)$/i.test((f.category || '').trim());
+const isProfile = f => f._p || f.kind === 'profile' || /^(PROFILES?|CHARACTERS?|NPCS?)$/i.test((f.category || '').trim());
 const hhmm = t => new Date(t).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
 
 /* ================= DATA LAYER: SUPABASE ================= */
@@ -543,7 +547,7 @@ function showFile(f) {
   const st = $('#stage'); st.innerHTML = '';
   if (!f) { st.innerHTML = '<div class="idle">ESPER STANDBY<br>SELECT AN ITEM FROM THE CASE FILE</div>'; $('#vh').textContent = 'ESPER · STANDBY'; $('#vs').textContent = 'NO INPUT'; $('#hint').textContent = HELP; applyView(); return; }
   const mode = { image: 'PHOTO ANALYSIS', pdf: 'DOCUMENT', audio: 'AUDIO', video: 'VIDEO', text: 'RECORD', file: 'DATA', profile: 'PROFILE' }[f.kind] || 'DATA';
-  $('#vh').textContent = `ESPER · ${mode} · ${f.title}`;
+  $('#vh').textContent = `ESPER · ${isProfile(f) ? 'PROFILE' : mode} · ${f.title}`;
   $('#vs').textContent = 'IMAGE STABLE';
   $('#hint').textContent = hintFor(f);
   if (f.kind === 'image') {
@@ -616,7 +620,7 @@ async function refresh() {
     const hs = await api.hotspots(); spots = hs.spots; counts = hs.counts;
     const kf = new Set(files.map(x => x.id)), km = new Set(msgs.map(x => x.id));
     const nf = f.filter(x => !kf.has(x.id)), nm = m.filter(x => !km.has(x.id) && x.sender_id !== me.id);
-    files = f; msgs = m;
+    files = f.map(x => x.kind === 'profile' && x.url ? { ...x, kind: 'image', _p: true } : x); msgs = m;
     if (!first) {
       if (me.role !== 'gm' && nf.length) { flash('NEW DATA RECEIVED · ' + nf.map(x => x.title).join(' / ')); beep(880); }
       else if (nm.length) { beep(520); if (me.role !== 'gm') flash('INCOMING TRANSMISSION'); }
@@ -656,7 +660,7 @@ function shellPlayer() {
       <div class="center">${viewerHTML()}</div>
       <div class="hw"><div class="readout" id="ro"></div><div class="leds"><i></i><i class="a"></i><i class="a"></i></div>
         <div class="keypad" id="keypad">${[...Array(9)].map((_, i) => `<button data-sec="${i}" title="Sector ${i + 1}"><i></i></button>`).join('')}</div></div>
-      <div class="gal" id="gal"><h3><span><big>LAPD</big>Profile database</span><button id="galx">Close</button></h3><div class="scroll" id="galb"></div></div>
+      <div class="gal" id="gal"><h3><span><big>LAPD</big>Profile database · personal files</span><button id="galx">Close</button></h3><div class="scroll" id="galb"></div></div>
       <div class="drawer l open" id="dCase"><div class="panel"><h3><span>Case file</span><span>click item to load</span></h3><div class="scroll" id="list"></div></div></div>
       <div class="drawer r" id="dComms"><div class="panel"><h3><span>Comms · dispatch</span></h3>
         <div class="scroll log" id="log"></div>
@@ -680,13 +684,9 @@ function openItem(id) {
 }
 function renderPlayer() {
   const seen = getJSON(seenKey(), []); let html = '', cat = null;
-  const profs = files.filter(isProfile); let gh = '', gc = null;
-  profs.forEach(f => {
-    if (f.category !== gc) { gh += (gc === null ? '' : '</div>') + `<div class="gsec">// ${esc(f.category)}</div><div class="ggrid">`; gc = f.category; }
-    const pic = (f.kind === 'image' || f.kind === 'profile') && f.url;
-    gh += `<button class="gcard" data-id="${esc(f.id)}"><div class="th" ${pic ? `style="background-image:url('${esc(f.url)}')"` : ''}>${pic ? '' : '?'}</div><div class="nm">${esc(f.title)}</div>${seen.includes(f.id) ? '' : '<span class="new">NEW</span>'}</button>`;
-  });
-  gh = gh ? gh + '</div>' : '<div class="empty">No profiles released to this terminal yet.</div>';
+  const profs = files.filter(isProfile).sort((a, b) => a.title.localeCompare(b.title));
+  let gh = profs.map((f, n) => `<button class="prow ${f.id === cur ? 'sel' : ''}" data-id="${esc(f.id)}"><span class="k">${String(n + 1).padStart(3, '0')}</span><span class="t">${esc(f.title)}</span>${seen.includes(f.id) ? '' : '<span class="new">NEW</span>'}</button>`).join('');
+  gh = gh ? `<div class="plist">${gh}</div>` : '<div class="empty">No personal files released to this terminal yet.</div>';
   const ge = $('#galb'); if (ge.dataset.h !== gh) { ge.innerHTML = gh; ge.dataset.h = gh; }
   const pn = profs.filter(f => !seen.includes(f.id)).length; $('#pnew').innerHTML = pn ? `<span class="badge">${pn}</span>` : '';
   files.filter(f => !isProfile(f)).forEach(f => {
@@ -710,13 +710,10 @@ function shellGM() {
       <div class="panel">
         <h3><span>Data bank · who sees what</span><span id="fcnt"></span></h3>
         <div class="tools">
-          <div class="row"><select id="usec" style="width:220px"><option value="">To: Case file</option><option value="CHARACTERS">To: Profiles · Characters</option><option value="NPC">To: Profiles · NPC</option></select>
+          <div class="row"><select id="usec" style="width:220px"><option value="">To: Case file</option><option value="PROFILES">To: Profiles</option></select>
             <input id="ucat" placeholder="Category (e.g. Maps)" list="cats" style="width:180px"><datalist id="cats"></datalist>
             <input id="ufile" type="file" multiple class="grow"><button id="ubtn" class="pri">Upload</button></div>
           <div class="row"><input id="ttitle" class="free" placeholder="Text record title" style="width:220px"><textarea id="tbody" class="grow" rows="1" placeholder="Text record body (dossier, report, message)…"></textarea><button id="tbtn">Add text</button></div>
-<div class="row" style="align-items:flex-start"><div style="width:220px;display:flex;flex-direction:column;gap:6px"><input id="pname" class="free" placeholder='Profile name, e.g. P-31.80 "Percival"'><select id="pgrp"><option value="CHARACTERS">Characters</option><option value="NPC">NPC</option></select></div>
-            <textarea id="pbody" class="grow" rows="3" placeholder="One field per line —  Type: Nexus-9 / Age: 31 / Status: Active.  A line without a colon becomes a heading."></textarea>
-            <div style="display:flex;flex-direction:column;gap:6px;width:230px"><input id="pphoto" type="file" accept="image/*"><button id="pbtn">Add profile card</button></div></div>
         </div>
         <div class="scroll" id="gmfiles"></div>
       </div>
@@ -740,15 +737,17 @@ function shellGM() {
   $('#cll').onclick = e => { const b = e.target.closest('button[data-h]'); if (b) act(() => api.deleteHotspot(b.dataset.h)); };
   $('#ovx').onclick = () => { $('#ov').classList.remove('show'); cur = null; markMode = false; $('#bMark').classList.remove('on'); showFile(null); };
   $('#ubtn').onclick = () => {
-    const fl = [...$('#ufile').files], cat = ($('#usec').value || $('#ucat').value.trim() || 'EVIDENCE').toUpperCase(); if (!fl.length) return;
+    const fl = [...$('#ufile').files], cat = ($('#usec').value || $('#ucat').value.trim() || 'EVIDENCE').toUpperCase(); if (!fl.length) { flash('CHOOSE A FILE FIRST'); return; }
     act(async () => { for (let i = 0; i < fl.length; i++) { status(`UPLOADING ${i + 1}/${fl.length}…`); await api.upload(fl[i], cat); } $('#ufile').value = ''; });
   };
   $('#tbtn').onclick = () => {
     const t = $('#ttitle').value.trim(), b = $('#tbody').value, cat = ($('#ucat').value.trim() || 'REPORTS').toUpperCase(); if (!t || !b.trim()) return;
     act(async () => { await api.addText(t, cat, b); $('#ttitle').value = ''; $('#tbody').value = ''; });
   };
-  $('#pbtn').onclick = () => {
-    const n = $('#pname').value.trim(), b = $('#pbody').value, ph = $('#pphoto').files[0] || null; if (!n) return;
+  if ($('#pbtn')) $('#pbtn').onclick = () => {
+    let n = $('#pname').value.trim(), b = $('#pbody').value; const ph = $('#pphoto').files[0] || null;
+    if (!n) { const ls = b.split('\n'); n = (ls.shift() || '').trim(); b = ls.join('\n'); }
+    if (!n) { flash('ENTER A PROFILE NAME FIRST'); $('#pname').focus(); return; }
     act(async () => { status('SAVING PROFILE…'); await api.addProfile(n, $('#pgrp').value, b, ph); $('#pname').value = ''; $('#pbody').value = ''; $('#pphoto').value = ''; });
   };
   const tb = $('#gmfiles');
